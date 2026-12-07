@@ -35,6 +35,9 @@ export interface School {
   symbol: string | null;
   name: string;
   city: string | null;
+  address?: string | null;
+  phone?: string | null;
+  level?: string | null;
 }
 
 const DEMO_INSTITUTIONS: Institution[] = [
@@ -75,20 +78,42 @@ export const useRecruiters = () => {
   const r = useLiveTable<Recruiter>("recruiters", "name");
   return { ...r, recruiters: r.rows };
 };
+/** All schools (the official database has ~4,000 rows; the API returns up to 1,000 per page). */
+let schoolsCache: { at: number; rows: School[] } | null = null;
 export const useSchools = () => {
-  const r = useLiveTable<School>("schools", "name");
-  return { ...r, schools: r.rows };
+  const [schools, setSchools] = useState<School[]>(schoolsCache?.rows ?? []);
+  const load = useCallback(async (force = false) => {
+    if (demo()) return;
+    if (!force && schoolsCache && Date.now() - schoolsCache.at < 10 * 60 * 1000) return setSchools(schoolsCache.rows);
+    const out: School[] = [];
+    for (let from = 0; from < 20000; from += 1000) {
+      const { data, error } = await supabase.from("schools").select("id, symbol, name, city, address, phone, level").order("name").range(from, from + 999);
+      if (error) break;
+      out.push(...((data as School[]) ?? []));
+      if ((data ?? []).length < 1000) break;
+    }
+    schoolsCache = { at: Date.now(), rows: out };
+    setSchools(out);
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+  return { schools, rows: schools, loading: !schools.length, reload: () => load(true) };
 };
+/** Localities for suggestions: the CBS list, or — until it is imported — the cities of the schools database. */
 export const useCityNames = () => {
   const [names, setNames] = useState<string[]>([]);
   useEffect(() => {
     if (demo()) return;
-    supabase
-      .from("cities")
-      .select("name_he")
-      .order("name_he")
-      .limit(3000)
-      .then(({ data }) => setNames(((data as { name_he: string }[]) ?? []).map((c) => c.name_he)));
+    (async () => {
+      const { data } = await supabase.from("cities").select("name_he").order("name_he").limit(3000);
+      let list = ((data as { name_he: string }[]) ?? []).map((c) => c.name_he);
+      if (!list.length) {
+        const { data: sc } = await supabase.from("schools").select("city").not("city", "is", null).limit(10000);
+        list = [...new Set(((sc as { city: string }[]) ?? []).map((x) => x.city.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "he"));
+      }
+      setNames(list);
+    })();
   }, []);
   return names;
 };
@@ -100,6 +125,7 @@ export const addSchool = async (name: string, city?: string, symbol?: string) =>
     .select()
     .single();
   fail(error);
+  schoolsCache = null;
   return data as School;
 };
 

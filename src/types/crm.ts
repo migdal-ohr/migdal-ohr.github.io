@@ -147,6 +147,10 @@ export const DEFAULT_DOCS_CATALOG: CatalogDoc[] = [
   { key: "opt_residence", label: "אישור מגורים", mode: "optional" },
   { key: "opt_confidentiality", label: "ויתור סודיות", mode: "optional" },
   { key: "opt_standing_order", label: "הוראת קבע", mode: "optional" },
+  { key: "opt_housing_cost", label: "אישור משכנתא / חוזה שכירות", mode: "optional" },
+  { key: "opt_debts", label: "אישורים על חובות", mode: "optional" },
+  { key: "opt_social_report", label: "דוח סוציאלי + אישור היכרות ברווחה", mode: "optional" },
+  { key: "opt_hmo_card", label: 'כרטיס מגנטי קופ"ח', mode: "optional" },
 ];
 let docsCatalog: CatalogDoc[] = DEFAULT_DOCS_CATALOG;
 /** Merge the saved catalog with the defaults (new default docs appear automatically). */

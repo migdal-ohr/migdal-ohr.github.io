@@ -15,6 +15,7 @@ export type ActivityActionType =
   | "import"
   | "web_registration"
   | "document_uploaded"
+  | "forms_printed"
   | "whatsapp_round";
 
 export interface ActivityLog {

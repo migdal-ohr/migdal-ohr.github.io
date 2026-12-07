@@ -50,7 +50,10 @@ import {
   X,
   Users,
   MessageSquare,
+  Printer,
 } from "lucide-react";
+import { FormsDialog } from "@/components/crm/forms/FormsDialog";
+import { StudentAvatar } from "@/components/crm/StudentAvatar";
 import { cn } from "@/lib/utils";
 import { formatPhone } from "@/lib/whatsapp";
 import { exportFamiliesToExcel } from "@/lib/excel";
@@ -106,6 +109,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
   const [pageSize, setPageSize] = useState<number>(saved.pageSize ?? 50);
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [formsOpen, setFormsOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
 
@@ -392,6 +396,11 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
           <Button size="sm" variant="outline" onClick={() => setQueueOpen(true)}>
             <MessageSquare size={14} className="text-[#25D366]" /> וואטסאפ לנבחרים
           </Button>
+          {can.printForms && (
+            <Button size="sm" variant="outline" onClick={() => setFormsOpen(true)}>
+              <Printer size={14} /> טפסים והדפסה
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={copyPhones}>
             <Copy size={14} /> העתק טלפונים
           </Button>
@@ -481,9 +490,14 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
                         }
                       />
                     </td>
-                    <td className="px-3 py-2.5">
-                      <div className="font-semibold">{f.studentName}</div>
-                      <div className="text-xs text-muted-foreground truncate max-w-[200px]">{f.parentNames}</div>
+                    <td className="px-3 py-2">
+                      <div className="flex items-center gap-2.5">
+                        <StudentAvatar photoUrl={f.photoUrl} photoPath={f.photoPath} name={f.studentName} iconSize={18} className="size-9 rounded-full bg-muted border text-muted-foreground" />
+                        <div className="min-w-0">
+                          <div className="font-semibold">{f.studentName}</div>
+                          <div className="text-xs text-muted-foreground truncate max-w-[200px]">{f.parentNames}</div>
+                        </div>
+                      </div>
                     </td>
                     <td className="px-3 whitespace-nowrap">{GRADE_LABEL[f.grade]}</td>
                     <td className="px-3">
@@ -622,6 +636,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
         defaultTemplate="custom"
         families={queueOpen ? selectedFamilies() : []}
       />
+      {formsOpen && <FormsDialog families={selectedFamilies()} open={formsOpen} onClose={() => setFormsOpen(false)} />}
     </div>
   );
 };

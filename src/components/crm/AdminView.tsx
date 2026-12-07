@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { ShieldCheck, UserPlus, KeyRound, Loader2, CalendarPlus, Save, Building2, Users, CheckCircle2, KeySquare, ListChecks, History } from "lucide-react";
+import { ShieldCheck, UserPlus, KeyRound, Loader2, CalendarPlus, Save, Building2, Users, CheckCircle2, KeySquare, ListChecks, History, Printer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { isDemoMode } from "@/lib/api";
 import { useSession, Profile } from "@/lib/session";
 import { RolesTab, useRoles } from "@/components/crm/admin/RolesTab";
 import { ListsTab } from "@/components/crm/admin/ListsTab";
 import { AuditTab } from "@/components/crm/admin/AuditTab";
+import { FormsTab } from "@/components/crm/admin/FormsTab";
 import type { RoleRow } from "@/lib/permissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -420,6 +421,11 @@ export const AdminView = () => {
               <ListChecks size={14} className="me-1" /> רשימות
             </TabsTrigger>
           )}
+          {can.lists && (
+            <TabsTrigger value="forms">
+              <Printer size={14} className="me-1" /> טפסים
+            </TabsTrigger>
+          )}
           {can.audit && (
             <TabsTrigger value="audit">
               <History size={14} className="me-1" /> לוג פעולות
@@ -449,6 +455,11 @@ export const AdminView = () => {
         {!demo && can.lists && (
           <TabsContent value="lists">
             <ListsTab />
+          </TabsContent>
+        )}
+        {!demo && can.lists && (
+          <TabsContent value="forms">
+            <FormsTab />
           </TabsContent>
         )}
         {!demo && can.audit && (

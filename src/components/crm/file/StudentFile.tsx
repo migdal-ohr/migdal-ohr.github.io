@@ -25,6 +25,7 @@ import { useRecruiters, useStudentEvents, useStudentLog } from "@/lib/api/extras
 import { StudentAvatar } from "@/components/crm/StudentAvatar";
 import { PrincipalCardSection } from "@/components/crm/principal/Principal";
 import { DocViewer } from "./DocViewer";
+import { FormsDialog } from "@/components/crm/forms/FormsDialog";
 import { hebrewDate } from "@/lib/dates";
 import {
   CAMP_LABELS,
@@ -196,6 +197,7 @@ export const StudentFile = ({ familyId, onBack }: { familyId: string; onBack: ()
   const { family, loaded } = useFamilyById(familyId);
   const { recruiters } = useRecruiters();
   const [pageId, setPageId] = useState("cover");
+  const [formsOpen, setFormsOpen] = useState(false);
 
   const pages = useMemo<Page[]>(() => {
     if (!family) return [];
@@ -455,9 +457,11 @@ export const StudentFile = ({ familyId, onBack }: { familyId: string; onBack: ()
           </div>
         </div>
         <div className="ms-auto flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => window.print()} aria-label="הדפסת העמוד" title="הדפסת העמוד">
-            <Printer size={17} />
-          </Button>
+          {can.printForms && (
+            <Button variant="outline" size="sm" onClick={() => setFormsOpen(true)}>
+              <Printer size={15} /> טפסים והדפסה
+            </Button>
+          )}
           <Button variant="outline" size="icon" onClick={() => go(-1)} disabled={idx === 0} aria-label="העמוד הקודם">
             <ChevronRight />
           </Button>
@@ -538,6 +542,7 @@ export const StudentFile = ({ familyId, onBack }: { familyId: string; onBack: ()
           </aside>
         )}
       </div>
+      {formsOpen && <FormsDialog families={[family]} open={formsOpen} onClose={() => setFormsOpen(false)} />}
     </div>
   );
 };

@@ -6,6 +6,7 @@ import { matchesSearch } from "./SearchBar";
 import { normalizeText } from "@/lib/validation";
 import { GRADE_LABEL, STAGE_DOT, STAGE_LABELS } from "@/types/crm";
 import { cn } from "@/lib/utils";
+import { StudentAvatar } from "@/components/crm/StudentAvatar";
 import type { View } from "./Sidebar";
 
 interface Props {
@@ -17,7 +18,7 @@ interface Props {
 }
 
 type Item =
-  | { kind: "family"; id: string; title: string; sub: string; dot: string }
+  | { kind: "family"; id: string; title: string; sub: string; dot: string; photoUrl?: string; photoPath?: string }
   | { kind: "action"; id: string; title: string; icon: typeof Search; run: () => void };
 
 /** Ctrl+K / "/" — jump to any of 1,400 students in two keystrokes. */
@@ -57,6 +58,8 @@ export const CommandPalette = ({ open, onOpenChange, onOpenFamily, onNavigate, o
             title: f.studentName,
             sub: `${GRADE_LABEL[f.grade]} · ${STAGE_LABELS[f.stage]}${f.city ? ` · ${f.city}` : ""}${f.isArchived ? " · בארכיון" : ""}`,
             dot: STAGE_DOT[f.stage],
+            photoUrl: f.photoUrl,
+            photoPath: f.photoPath,
           }))
       : [];
     const matchingActions = query ? actions.filter((a) => a.title.includes(query)) : actions;
@@ -119,7 +122,10 @@ export const CommandPalette = ({ open, onOpenChange, onOpenFamily, onNavigate, o
               )}
             >
               {it.kind === "family" ? (
-                <span className={cn("size-2.5 rounded-full shrink-0", it.dot)} />
+                <span className="relative shrink-0">
+                  <StudentAvatar photoUrl={it.photoUrl} photoPath={it.photoPath} name={it.title} iconSize={18} className="size-9 rounded-full bg-muted border text-muted-foreground" />
+                  <span className={cn("absolute -bottom-0.5 -left-0.5 size-2.5 rounded-full ring-2 ring-background", it.dot)} />
+                </span>
               ) : (
                 <it.icon size={16} className="shrink-0" />
               )}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  Printer,
   CheckCircle2,
   CalendarX,
   UserPlus,
@@ -47,6 +48,8 @@ const iconFor = (type: string) => {
       return { Icon: Paperclip, cls: "bg-success-soft text-success" };
     case "whatsapp_round":
       return { Icon: Send, cls: "bg-success-soft text-success" };
+    case "forms_printed":
+      return { Icon: Printer, cls: "bg-primary-soft text-primary" };
     case "import":
       return { Icon: FileUp, cls: "bg-primary-soft text-primary" };
     default:

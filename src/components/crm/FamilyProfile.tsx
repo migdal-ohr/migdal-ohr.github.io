@@ -29,6 +29,7 @@ import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PrincipalCardSection } from "@/components/crm/principal/Principal";
+import { FormsDialog } from "@/components/crm/forms/FormsDialog";
 import { OutcomeChip, TourChip, FullDetailsSection, EventsSection, LogSection, SiblingsSection } from "@/components/crm/card/CardExtras";
 import { formatPhone, buildRemindDocsMessage, buildMeetingReminderMessage, buildRsvpUrl } from "@/lib/whatsapp";
 import { WhatsAppActionButton } from "./WhatsAppActionButton";
@@ -50,6 +51,7 @@ import {
   Archive,
   Folder,
   FolderOpen,
+  Printer,
   ChevronDown,
   CheckCircle2,
   Link2,
@@ -78,6 +80,7 @@ export const FamilyProfile = ({ familyId, onClose, onEdit, onOpenFamily, onAddSi
   const family = familyId ? getFamily(familyId) : null;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [formsOpen, setFormsOpen] = useState(false);
 
   useEffect(() => setHistoryOpen(false), [familyId]);
 
@@ -138,15 +141,26 @@ export const FamilyProfile = ({ familyId, onClose, onEdit, onOpenFamily, onAddSi
                     {family.studentName}
                   </DialogTitle>
                   <DialogDescription className="sr-only">כרטיס תלמיד</DialogDescription>
+                  <div className="mt-2 flex flex-wrap gap-2">
                   {onOpenFile && (
                     <button
                       type="button"
                       onClick={() => onOpenFile(family.id)}
-                      className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-primary-foreground text-primary px-3 py-1.5 text-sm font-bold shadow hover:opacity-90"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-primary-foreground text-primary px-3 py-1.5 text-sm font-bold shadow hover:opacity-90"
                     >
                       <FolderOpen size={15} /> תיק תלמיד
                     </button>
                   )}
+                  {can.printForms && (
+                    <button
+                      type="button"
+                      onClick={() => setFormsOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-primary-foreground/20 text-primary-foreground border border-primary-foreground/40 px-3 py-1.5 text-sm font-bold hover:bg-primary-foreground/30"
+                    >
+                      <Printer size={15} /> טפסים והדפסה
+                    </button>
+                  )}
+                  </div>
                   <div className="flex flex-wrap items-center gap-2 mt-2 text-sm">
                     <Chip>{GRADE_LABEL[family.grade]}</Chip>
                     {family.registrationTrack && <Chip>{REGISTRATION_TRACK_LABELS[family.registrationTrack]}</Chip>}
@@ -444,6 +458,7 @@ export const FamilyProfile = ({ familyId, onClose, onEdit, onOpenFamily, onAddSi
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {formsOpen && <FormsDialog families={[family]} open={formsOpen} onClose={() => setFormsOpen(false)} />}
     </>
   );
 };

@@ -17,6 +17,7 @@ import {
   StudentDetails,
 } from "@/types/crm";
 import { addSchool, useCityNames, useRecruiters, useSchools } from "@/lib/api/extras";
+import { SchoolPicker } from "./SchoolPicker";
 import { useCan } from "@/lib/session";
 
 export type DetailsState = StudentDetails;
@@ -234,10 +235,6 @@ export const RegistrationExtraFields = ({ d, setD }: { d: DetailsState; setD: Se
   const { schools } = useSchools();
   const [addOpen, setAddOpen] = useState(false);
   const prevCity = (d.prevCity as string) ?? "";
-  const citySchools = useMemo(
-    () => (prevCity ? schools.filter((s) => (s.city ?? "").trim() === prevCity.trim()) : schools).slice(0, 500),
-    [schools, prevCity],
-  );
   const today = () => new Date().toISOString().slice(0, 10);
   return (
     <div className="space-y-4">
@@ -285,30 +282,17 @@ export const RegistrationExtraFields = ({ d, setD }: { d: DetailsState; setD: Se
           </F>
           <F label="בית ספר קודם">
             <div className="flex gap-1">
-              <Select
-                value={(d.prevSchool as string) || NONE}
-                onValueChange={(v) => {
-                  if (v === NONE) return setD("prevSchool", null);
-                  const s = schools.find((x) => x.name === v);
-                  setD("prevSchool", v);
-                  setD("prevSchoolSymbol", s?.symbol ?? null);
-                  if (!prevCity && s?.city) setD("prevCity", s.city);
+              <SchoolPicker
+                schools={schools}
+                value={(d.prevSchool as string) || ""}
+                city={prevCity}
+                onClear={() => (setD("prevSchool", null), setD("prevSchoolSymbol", null))}
+                onPick={(s) => {
+                  setD("prevSchool", s.name);
+                  setD("prevSchoolSymbol", s.symbol ?? null);
+                  if (s.city && s.city !== prevCity) setD("prevCity", s.city);
                 }}
-              >
-                <SelectTrigger className="flex-1">
-                  <SelectValue placeholder={citySchools.length ? "בחירה" : "אין בתי ספר בעיר"} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>—</SelectItem>
-                  {d.prevSchool && !citySchools.some((s) => s.name === d.prevSchool) && <SelectItem value={d.prevSchool as string}>{d.prevSchool as string}</SelectItem>}
-                  {citySchools.map((s) => (
-                    <SelectItem key={s.id} value={s.name}>
-                      {s.name}
-                      {s.symbol ? ` (${s.symbol})` : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              />
               <Button type="button" size="icon" variant="outline" onClick={() => setAddOpen(true)} aria-label="הוסף בית ספר" title='הוסף בי"ס'>
                 <Plus size={15} />
               </Button>
