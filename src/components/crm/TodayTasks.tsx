@@ -7,9 +7,9 @@ import { cn } from "@/lib/utils";
 import { WhatsAppActionButton } from "./WhatsAppActionButton";
 import { buildMeetingReminderMessage, buildRemindDocsMessage, buildRsvpUrl, buildFollowUpMessage } from "@/lib/whatsapp";
 import { addDays, isSameDay, startOfDay } from "@/lib/dates";
-import { CalendarCheck, BellRing, FileWarning, HeartHandshake, ListTodo, ChevronDown, ChevronUp, CalendarX } from "lucide-react";
+import { CalendarCheck, BellRing, FileWarning, HeartHandshake, ListTodo, CalendarX, Send } from "lucide-react";
 
-type Priority = 1 | 2 | 3 | 4 | 5;
+export type Priority = 1 | 2 | 3 | 4 | 5;
 
 interface Task {
   id: string;
@@ -21,21 +21,28 @@ interface Task {
 }
 
 const DISMISS_KEY = () => `today-tasks-dismissed:${new Date().toDateString()}`;
-const PER_GROUP = 8;
+const PER_GROUP = 6;
 
-const PRIO_META: Record<Priority, { label: string; icon: typeof CalendarCheck; ring: string; badge: string }> = {
-  1: { label: "ביקשו מועד חדש — לחזור אליהם", icon: CalendarX, ring: "border-destructive/40 bg-destructive/5", badge: "bg-destructive text-destructive-foreground" },
-  2: { label: "פגישות היום", icon: CalendarCheck, ring: "border-primary/40 bg-primary-soft/40", badge: "bg-primary text-primary-foreground" },
-  3: { label: "לוודא הגעה למחר", icon: BellRing, ring: "border-info/40 bg-info-soft/40", badge: "bg-info text-white" },
-  4: { label: "מסמכים חסרים לפני הפגישה", icon: FileWarning, ring: "border-warning/40 bg-warning-soft/40", badge: "bg-warning text-warning-foreground" },
-  5: { label: "זמן לשכנוע", icon: HeartHandshake, ring: "border-rose-300/50 bg-rose-50 dark:bg-rose-950/20", badge: "bg-rose-500 text-white" },
+const PRIO_META: Record<Priority, { label: string; short: string; icon: typeof CalendarCheck; ring: string; badge: string }> = {
+  1: { short: "ביקשו מועד חדש", label: "ביקשו מועד חדש — לחזור אליהם", icon: CalendarX, ring: "border-destructive/40 bg-destructive/5", badge: "bg-destructive text-destructive-foreground" },
+  2: { short: "פגישות היום", label: "פגישות היום", icon: CalendarCheck, ring: "border-primary/40 bg-primary-soft/40", badge: "bg-primary text-primary-foreground" },
+  3: { short: "לוודא הגעה מחר", label: "לוודא הגעה למחר", icon: BellRing, ring: "border-info/40 bg-info-soft/40", badge: "bg-info text-white" },
+  4: { short: "מסמכים חסרים", label: "מסמכים חסרים לפני הפגישה", icon: FileWarning, ring: "border-warning/40 bg-warning-soft/40", badge: "bg-warning text-warning-foreground" },
+  5: { short: "לשכנוע", label: "זמן לשכנוע", icon: HeartHandshake, ring: "border-rose-300/50 bg-rose-50 dark:bg-rose-950/20", badge: "bg-rose-500 text-white" },
 };
 
 interface Props {
   onOpenFamily: (id: string) => void;
+  /** open a specific tab (e.g. from the "asked for a new date" alert) */
+  focus?: Priority | null;
+  onRound?: { tomorrow?: () => void; docs?: () => void };
 }
 
-export const TodayTasks = ({ onOpenFamily }: Props) => {
+export const TodayTasks = ({ onOpenFamily, focus, onRound }: Props) => {
+  const [tab, setTab] = useState<Priority>(1);
+  useEffect(() => {
+    if (focus) setTab(focus);
+  }, [focus]);
   const { families, appointments } = useCrm();
   const [dismissed, setDismissed] = useState<Record<string, boolean>>(() => {
     try {
@@ -45,7 +52,6 @@ export const TodayTasks = ({ onOpenFamily }: Props) => {
       return {};
     }
   });
-  const [collapsed, setCollapsed] = useState(false);
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
@@ -150,93 +156,81 @@ export const TodayTasks = ({ onOpenFamily }: Props) => {
   const doneCount = tasks.length - visible.length;
   const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 100;
 
-  return (
-    <section className="card-elev p-6">
-      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-        <div className="flex items-center gap-2">
-          <div className="size-10 rounded-xl bg-gradient-primary text-primary-foreground flex items-center justify-center shadow-soft">
-            <ListTodo size={20} />
-          </div>
-          <div>
-            <h3 className="font-display text-xl font-bold">המשימות להיום</h3>
-            <p className="text-xs text-muted-foreground">רשימת פעולות חכמה המבוססת על נתוני המערכת</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="hidden sm:block w-32">
-            <div className="h-2 bg-muted rounded-full overflow-hidden">
-              <div className="h-full bg-success transition-all" style={{ width: `${pct}%` }} />
-            </div>
-            <div className="text-[11px] text-muted-foreground mt-1 text-center">
-              {doneCount}/{tasks.length} בוצעו
-            </div>
-          </div>
-          <Button variant="ghost" size="icon" onClick={() => setCollapsed((c) => !c)} aria-label={collapsed ? "הצג" : "כווץ"}>
-            {collapsed ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
-          </Button>
-        </div>
-      </div>
+  const tabs = ([1, 3, 4, 5] as Priority[]).filter((p) => byPriority[p].length > 0);
+  const active: Priority = tabs.includes(tab) ? tab : tabs[0] ?? 1;
+  const group = byPriority[active] ?? [];
+  const shown = expanded[active] ? group : group.slice(0, PER_GROUP);
+  const round = active === 3 ? onRound?.tomorrow : active === 4 ? onRound?.docs : undefined;
 
-      {!collapsed &&
-        (visible.length === 0 ? (
-          <div className="py-10 text-center text-sm text-muted-foreground">🎉 סיימת את כל המשימות להיום — עבודה מצוינת!</div>
-        ) : (
-          <div className="space-y-5">
-            {([1, 2, 3, 4, 5] as Priority[]).map((p) => {
-              const group = byPriority[p];
-              if (group.length === 0) return null;
+  return (
+    <section className="card-elev p-5 h-full" aria-label="משימות">
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <h3 className="font-display text-lg font-bold flex items-center gap-2">
+          <ListTodo size={18} className="text-primary" /> המשימות להיום
+        </h3>
+        <span className="text-xs text-muted-foreground">
+          {doneCount}/{tasks.length} בוצעו
+        </span>
+      </div>
+      {tabs.length === 0 ? (
+        <div className="py-10 text-center text-sm text-muted-foreground">🎉 אין משימות פתוחות — עבודה מצוינת!</div>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-1.5 mb-3" role="tablist">
+            {tabs.map((p) => {
               const meta = PRIO_META[p];
               const Icon = meta.icon;
-              const shown = expanded[p] ? group : group.slice(0, PER_GROUP);
               return (
-                <div key={p}>
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className={cn("inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-md", meta.badge)}>
-                      <Icon size={12} /> {meta.label}
-                    </span>
-                    <span className="text-xs text-muted-foreground">({group.length})</span>
-                  </div>
-                  <ul className="space-y-2">
-                    {shown.map((t) => {
-                      const f = familyById.get(t.familyId);
-                      return (
-                        <li key={t.id} className={cn("flex items-center gap-3 p-3 rounded-xl border-2 transition-all hover:shadow-card", meta.ring)}>
-                          <Checkbox
-                            checked={false}
-                            onCheckedChange={() => setDismissed((d) => ({ ...d, [t.id]: true }))}
-                            aria-label="סמן כבוצע"
-                          />
-                          <button type="button" onClick={() => onOpenFamily(t.familyId)} className="flex-1 min-w-0 text-right">
-                            <div className="font-semibold truncate">{t.title}</div>
-                            {t.subtitle && <div className="text-xs text-muted-foreground truncate mt-0.5">{t.subtitle}</div>}
-                          </button>
-                          {f && t.messageBuilder && (
-                            <WhatsAppActionButton
-                              fatherPhone={f.fatherPhone}
-                              motherPhone={f.motherPhone}
-                              message={(parent) =>
-                                t.messageBuilder!(
-                                  (parent === "father" ? f.fatherName : f.motherName) || f.parentNames || "הורים יקרים",
-                                )
-                              }
-                              variant="card"
-                              label="וואטסאפ"
-                            />
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  {group.length > PER_GROUP && (
-                    <Button variant="link" size="sm" onClick={() => setExpanded((e) => ({ ...e, [p]: !e[p] }))}>
-                      {expanded[p] ? "הצג פחות" : `הצג את כל ${group.length}`}
-                    </Button>
+                <button
+                  key={p}
+                  type="button"
+                  role="tab"
+                  aria-selected={p === active}
+                  onClick={() => setTab(p)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold border transition-colors",
+                    p === active ? meta.badge + " border-transparent" : "bg-card hover:bg-muted text-foreground/80",
                   )}
-                </div>
+                >
+                  <Icon size={13} /> {meta.short} <span className="opacity-80">({byPriority[p].length})</span>
+                </button>
               );
             })}
           </div>
-        ))}
+          {round && group.length > 0 && (
+            <Button size="sm" variant="outline" className="mb-2 h-8" onClick={round}>
+              <Send size={14} className="text-[#25D366]" /> {active === 3 ? "סבב תזכורות לכולם בוואטסאפ" : "סבב תזכורת מסמכים בוואטסאפ"}
+            </Button>
+          )}
+          <ul className="divide-y">
+            {shown.map((t) => {
+              const f = familyById.get(t.familyId);
+              return (
+                <li key={t.id} className="flex items-center gap-3 py-2">
+                  <Checkbox checked={false} onCheckedChange={() => setDismissed((d) => ({ ...d, [t.id]: true }))} aria-label="סמן כבוצע" />
+                  <button type="button" onClick={() => onOpenFamily(t.familyId)} className="flex-1 min-w-0 text-right">
+                    <div className="font-medium text-sm truncate">{t.title}</div>
+                    {t.subtitle && <div className="text-xs text-muted-foreground truncate">{t.subtitle}</div>}
+                  </button>
+                  {f && t.messageBuilder && (
+                    <WhatsAppActionButton
+                      fatherPhone={f.fatherPhone}
+                      motherPhone={f.motherPhone}
+                      message={(parent) => t.messageBuilder!((parent === "father" ? f.fatherName : f.motherName) || f.parentNames || "הורים יקרים")}
+                      variant="card"
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {group.length > PER_GROUP && (
+            <Button variant="link" size="sm" className="px-0" onClick={() => setExpanded((e) => ({ ...e, [active]: !e[active] }))}>
+              {expanded[active] ? "הצג פחות" : `הצג את כל ${group.length}`}
+            </Button>
+          )}
+        </>
+      )}
     </section>
   );
 };

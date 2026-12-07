@@ -87,7 +87,7 @@ const Row = ({ label, value }: { label: string; value?: React.ReactNode }) =>
     </div>
   );
 
-export const FullDetailsSection = ({ family }: { family: Family }) => {
+export const FullDetailsSection = ({ family, open }: { family: Family; open?: boolean }) => {
   const { recruiters } = useRecruiters();
   const recruiter = recruiters.find((r) => r.id === family.recruiterId)?.name;
   const parent = (p: "father" | "mother") => {
@@ -103,7 +103,7 @@ export const FullDetailsSection = ({ family }: { family: Family }) => {
       .join(" · ");
   };
   return (
-    <SectionToggle icon={IdCard} title="פרטים מלאים">
+    <SectionToggle icon={IdCard} title="פרטים מלאים" defaultOpen={open}>
       <div className="grid gap-x-6 sm:grid-cols-2">
         <div>
           <Row label="מין" value={family.gender && GENDER_LABELS[family.gender]} />
@@ -137,7 +137,7 @@ export const FullDetailsSection = ({ family }: { family: Family }) => {
 
 /* ------------------------------ events (meetings, tours, interviews) ------------------------------ */
 
-export const EventsSection = ({ family }: { family: Family }) => {
+export const EventsSection = ({ family, open: startOpen }: { family: Family; open?: boolean }) => {
   const { can } = useSession();
   const { events } = useStudentEvents(family.id);
   const [open, setOpen] = useState(false);
@@ -179,7 +179,7 @@ export const EventsSection = ({ family }: { family: Family }) => {
   };
 
   return (
-    <SectionToggle icon={CalendarPlus} title="פגישות, סיורים וראיונות" badge={events.length ? <span className="text-xs text-muted-foreground">({events.length})</span> : null} defaultOpen={events.length > 0}>
+    <SectionToggle icon={CalendarPlus} title="פגישות, סיורים וראיונות" badge={events.length ? <span className="text-xs text-muted-foreground">({events.length})</span> : null} defaultOpen={startOpen || events.length > 0}>
       <div className="space-y-2">
         {events.length === 0 && <p className="text-sm text-muted-foreground">עוד לא נקבעו אירועים.</p>}
         {events.map((e) => (
@@ -258,7 +258,7 @@ const LOG_META: Record<LogKind, { label: string; icon: typeof Phone; placeholder
 };
 const INTERVIEW_TYPES: Record<string, string> = { social: 'ראיון עו"ס', principal: "ראיון מנהל", exam: "מבחן", other: "אחר" };
 
-export const LogSection = ({ family }: { family: Family }) => {
+export const LogSection = ({ family, open }: { family: Family; open?: boolean }) => {
   const { can, profile } = useSession();
   const { entries } = useStudentLog(family.id);
   const staff = useStaff();
@@ -313,7 +313,7 @@ export const LogSection = ({ family }: { family: Family }) => {
   };
 
   return (
-    <SectionToggle icon={ClipboardList} title="שיחות, ראיונות והערות" badge={entries.length ? <span className="text-xs text-muted-foreground">({entries.length})</span> : null} defaultOpen={entries.length > 0}>
+    <SectionToggle icon={ClipboardList} title="שיחות, ראיונות והערות" badge={entries.length ? <span className="text-xs text-muted-foreground">({entries.length})</span> : null} defaultOpen={open || entries.length > 0}>
       <div className="space-y-3">
         {kinds.length > 0 && (
           <div className="rounded-xl border p-3 space-y-2 bg-muted/30">

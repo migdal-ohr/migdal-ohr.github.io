@@ -110,6 +110,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [formsOpen, setFormsOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
 
@@ -304,9 +305,22 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
       </header>
 
       <div className="card-elev p-3 space-y-3">
-        <SearchBar value={search} onChange={setSearch} trackFilter={track} onTrackFilterChange={setTrack} />
-        <div className="flex flex-wrap gap-2 items-center">
-          <Filter size={16} className="text-muted-foreground" />
+        <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+          <div className="flex-1 min-w-0">
+            <SearchBar value={search} onChange={setSearch} trackFilter={track} onTrackFilterChange={setTrack} />
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Button variant={filtersOpen || activeFilters ? "secondary" : "outline"} onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen}>
+              <Filter size={15} /> סינון{activeFilters > 0 && <span className="rounded-full bg-primary text-primary-foreground text-[11px] px-1.5">{activeFilters}</span>}
+            </Button>
+            {activeFilters > 0 && (
+              <Button variant="ghost" size="sm" onClick={clearFilters}>
+                <X size={14} /> ניקוי
+              </Button>
+            )}
+          </div>
+        </div>
+        <div className={cn("flex flex-wrap gap-2 items-center pt-1 border-t", !filtersOpen && "hidden")}>
           <FilterSelect value={stage} onChange={(v) => setStage(v as Stage | "all")} label="סטטוס" options={STAGES.map((s) => [s, STAGE_LABELS[s]])} />
           <FilterSelect value={outcome} onChange={setOutcome} label="החלטה" options={OUTCOME_ORDER.map((o) => [o, OUTCOME_LABELS[o]])} />
           {recruiters.length > 0 && (
@@ -354,11 +368,6 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
             <Checkbox checked={showArchived} onCheckedChange={(c) => setShowArchived(!!c)} />
             ארכיון
           </label>
-          {activeFilters > 0 && (
-            <Button variant="ghost" size="sm" onClick={clearFilters}>
-              <X size={14} /> נקה {activeFilters} סינונים
-            </Button>
-          )}
         </div>
       </div>
 

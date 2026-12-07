@@ -63,7 +63,7 @@ const S = path.join(__dirname, 'shots'); const BASE = 'http://127.0.0.1:4173'; c
   await a.getByRole('button', { name: /חזרה לנוסח המקורי/ }).click(); await a.waitForTimeout(1500);
   await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.keyboard.press('Escape'); await p.waitForTimeout(600);
   // school picker in the student form
-  await openCard('בדיקה טפסים'); await p.getByRole('dialog').getByRole('button', { name: /ערוך/ }).click();
+  await openCard('בדיקה טפסים'); await p.getByRole('dialog').getByRole('button', { name: /עריכה|ערוך/ }).click();
   const form = p.getByRole('dialog'); await form.getByRole('tab', { name: /רישום ומסמכים/ }).click();
   await form.getByRole('combobox', { name: 'בית ספר קודם' }).click();
   await p.getByLabel('חיפוש בית ספר').fill('נחליאל'); await p.waitForTimeout(800); await p.screenshot({ path: S + '/forms-04-school.png' });

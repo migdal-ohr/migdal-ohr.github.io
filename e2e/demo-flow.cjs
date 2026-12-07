@@ -39,12 +39,12 @@ const ok = (name, cond, extra = '') => { results.push(`${cond ? 'PASS' : 'FAIL'}
   ok('bulk bar appears', await page.getByText(/נבחרו/).isVisible());
   await page.getByRole('button', { name: 'ביטול בחירה' }).click();
   // filter missing docs
-  await page.locator('button[role=combobox]').filter({ hasText: 'מסמכים' }).first().click();
+  await page.getByRole('button', { name: /^סינון/ }).click(); await page.locator('button[role=combobox]').filter({ hasText: 'מסמכים' }).first().click();
   await page.getByRole('option', { name: 'חסרים מסמכים' }).click();
   await page.waitForTimeout(200);
-  ok('docs filter applied', await page.getByText(/נקה 1 סינונים/).isVisible());
+  ok('docs filter applied', await page.getByRole('button', { name: /^סינון\s*1/ }).isVisible());
   await page.screenshot({ path: `${SHOTS}/03-table-filtered.png` });
-  await page.getByText(/נקה 1 סינונים/).click();
+  await page.getByRole('button', { name: 'ניקוי' }).click();
 
   // open a student from the table
   await page.locator('tbody tr').first().click();
@@ -53,7 +53,7 @@ const ok = (name, cond, extra = '') => { results.push(`${cond ? 'PASS' : 'FAIL'}
   const studentName = (await page.locator('[role=dialog] h2').first().innerText()).trim();
   ok('profile opens', !!studentName, studentName);
   // edit
-  await page.getByRole('button', { name: 'ערוך' }).click();
+  await page.getByRole('button', { name: /עריכה|ערוך/ }).click();
   await page.getByText('עריכת פרטי תלמיד').waitFor();
   await page.getByRole('tab', { name: /רישום ומסמכים/ }).click();
   await page.getByPlaceholder('פרטים נוספים...').fill('הערת בדיקה אוטומטית');

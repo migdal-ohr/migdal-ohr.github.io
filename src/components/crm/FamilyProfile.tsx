@@ -28,6 +28,8 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PrincipalCardSection } from "@/components/crm/principal/Principal";
 import { FormsDialog } from "@/components/crm/forms/FormsDialog";
 import { OutcomeChip, TourChip, FullDetailsSection, EventsSection, LogSection, SiblingsSection } from "@/components/crm/card/CardExtras";
@@ -51,6 +53,7 @@ import {
   Archive,
   Folder,
   FolderOpen,
+  MoreHorizontal,
   Printer,
   ChevronDown,
   CheckCircle2,
@@ -127,41 +130,19 @@ export const FamilyProfile = ({ familyId, onClose, onEdit, onOpenFamily, onAddSi
     <>
       <Dialog open={!!familyId} onOpenChange={(o) => !o && onClose()}>
         <DialogContent className="max-w-2xl p-0 gap-0 overflow-hidden" dir="rtl">
-          <div className="bg-gradient-primary p-6 text-primary-foreground">
+          <div className="bg-gradient-primary px-5 pt-5 pb-4 text-primary-foreground">
             <DialogHeader>
-              <div className="flex items-start gap-4">
+              <div className="flex items-start gap-3 pe-6">
                 <StudentAvatar
                   photoUrl={family.photoUrl}
                   photoPath={family.photoPath}
                   name={family.studentName}
-                  className="size-16 rounded-2xl bg-primary-foreground/20 backdrop-blur border border-primary-foreground/30"
+                  className="size-14 rounded-2xl bg-primary-foreground/20 backdrop-blur border border-primary-foreground/30"
                 />
                 <div className="flex-1 min-w-0">
-                  <DialogTitle className="text-2xl font-display font-bold text-primary-foreground text-right">
-                    {family.studentName}
-                  </DialogTitle>
+                  <DialogTitle className="text-2xl font-display font-bold text-primary-foreground text-right leading-tight">{family.studentName}</DialogTitle>
                   <DialogDescription className="sr-only">כרטיס תלמיד</DialogDescription>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                  {onOpenFile && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenFile(family.id)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-primary-foreground text-primary px-3 py-1.5 text-sm font-bold shadow hover:opacity-90"
-                    >
-                      <FolderOpen size={15} /> תיק תלמיד
-                    </button>
-                  )}
-                  {can.printForms && (
-                    <button
-                      type="button"
-                      onClick={() => setFormsOpen(true)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-primary-foreground/20 text-primary-foreground border border-primary-foreground/40 px-3 py-1.5 text-sm font-bold hover:bg-primary-foreground/30"
-                    >
-                      <Printer size={15} /> טפסים והדפסה
-                    </button>
-                  )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 mt-2 text-sm">
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-xs">
                     <Chip>{GRADE_LABEL[family.grade]}</Chip>
                     {family.registrationTrack && <Chip>{REGISTRATION_TRACK_LABELS[family.registrationTrack]}</Chip>}
                     <Chip>{STAGE_LABELS[family.stage]}</Chip>
@@ -169,50 +150,84 @@ export const FamilyProfile = ({ familyId, onClose, onEdit, onOpenFamily, onAddSi
                     <TourChip familyId={family.id} />
                     {family.city && (
                       <Chip>
-                        <MapPin size={12} /> {family.city}
+                        <MapPin size={11} /> {family.city}
                       </Chip>
                     )}
                     {family.isArchived && <Chip>בארכיון</Chip>}
-                    {family.source === "web_form" && <Chip>נרשם בטופס באתר</Chip>}
                     {family.rsvpStatus === "confirmed" && (
-                      <span className="bg-success text-success-foreground px-3 py-1 rounded-lg font-bold inline-flex items-center gap-1">
-                        <CheckCircle2 size={14} /> אישר הגעה
+                      <span className="bg-success text-success-foreground px-2 py-0.5 rounded-md font-bold inline-flex items-center gap-1">
+                        <CheckCircle2 size={12} /> אישר הגעה
                       </span>
                     )}
                     {family.rsvpStatus === "reschedule_requested" && (
-                      <span className="bg-destructive text-destructive-foreground px-3 py-1 rounded-lg font-bold inline-flex items-center gap-1">
-                        <AlertTriangle size={14} /> ביקש מועד חדש
+                      <span className="bg-destructive text-destructive-foreground px-2 py-0.5 rounded-md font-bold inline-flex items-center gap-1">
+                        <AlertTriangle size={12} /> ביקש מועד חדש
                       </span>
                     )}
                   </div>
                 </div>
-                <div className={can.edit ? "flex flex-col gap-2 shrink-0 ms-2 me-6" : "hidden"}>
-                  <Button size="sm" variant="secondary" onClick={() => onEdit(family.id)}>
-                    <Pencil size={14} />
-                    ערוך
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={async () => {
-                      await setArchived(family.id, !family.isArchived);
-                      toast({ title: family.isArchived ? "שוחזר מהארכיון" : "הועבר לארכיון" });
-                      onClose();
-                    }}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 mt-3">
+                {onOpenFile && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenFile(family.id)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary-foreground text-primary px-3 py-1.5 text-sm font-bold shadow-sm hover:opacity-90"
                   >
-                    <Archive size={14} />
-                    {family.isArchived ? "שחזר" : "לארכיון"}
-                  </Button>
-                  <Button size="sm" variant="destructive" onClick={() => setConfirmDelete(true)} className={can.delete ? "" : "hidden"}>
-                    <Trash2 size={14} />
-                    מחק
-                  </Button>
-                </div>
+                    <FolderOpen size={15} /> תיק תלמיד
+                  </button>
+                )}
+                {can.printForms && (
+                  <HeaderBtn onClick={() => setFormsOpen(true)}>
+                    <Printer size={15} /> טפסים והדפסה
+                  </HeaderBtn>
+                )}
+                {can.edit && (
+                  <HeaderBtn onClick={() => onEdit(family.id)}>
+                    <Pencil size={14} /> עריכה
+                  </HeaderBtn>
+                )}
+                {(can.archive || can.delete) && (
+                  <DropdownMenu dir="rtl">
+                    <DropdownMenuTrigger asChild>
+                      <button type="button" aria-label="פעולות נוספות" className="ms-auto inline-flex items-center justify-center size-8 rounded-lg bg-primary-foreground/15 hover:bg-primary-foreground/25">
+                        <MoreHorizontal size={18} />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      {can.archive && (
+                        <DropdownMenuItem
+                          onClick={async () => {
+                            await setArchived(family.id, !family.isArchived);
+                            toast({ title: family.isArchived ? "שוחזר מהארכיון" : "הועבר לארכיון" });
+                            onClose();
+                          }}
+                        >
+                          <Archive size={14} /> {family.isArchived ? "שחזור מהארכיון" : "העברה לארכיון"}
+                        </DropdownMenuItem>
+                      )}
+                      {can.delete && (
+                        <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setConfirmDelete(true)}>
+                          <Trash2 size={14} /> מחיקה סופית
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
               </div>
             </DialogHeader>
           </div>
-
-          <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
+          <Tabs defaultValue="overview" dir="rtl" className="flex flex-col min-h-0">
+            <TabsList className="mx-5 mt-3 grid grid-cols-4 h-9">
+              <TabsTrigger value="overview" className="text-xs sm:text-sm">סקירה</TabsTrigger>
+              <TabsTrigger value="docs" className="text-xs sm:text-sm">
+                מסמכים {completed}/{totalDocs}
+              </TabsTrigger>
+              <TabsTrigger value="meetings" className="text-xs sm:text-sm">פגישות ושיחות</TabsTrigger>
+              <TabsTrigger value="more" className="text-xs sm:text-sm">עוד</TabsTrigger>
+            </TabsList>
+            <div className="p-5 max-h-[64vh] overflow-y-auto">
+              <TabsContent value="overview" className="mt-0 space-y-5">
             {appt && (
               <section className="rounded-xl border-2 border-primary/30 bg-primary-soft/50 p-4 flex flex-wrap items-center gap-3 justify-between">
                 <div className="flex items-center gap-3">
@@ -240,7 +255,7 @@ export const FamilyProfile = ({ familyId, onClose, onEdit, onOpenFamily, onAddSi
 
             <section>
               <h3 className="text-xs font-bold text-muted-foreground tracking-wider mb-3">פרטי קשר</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 rounded-xl border p-3">
                 {family.fatherName && <InfoRow icon={Users} label="שם אבא" value={family.fatherName} />}
                 {family.motherName && <InfoRow icon={Users} label="שם אמא" value={family.motherName} />}
                 {!family.fatherName && !family.motherName && <InfoRow icon={Users} label="הורים" value={family.parentNames} />}
@@ -319,7 +334,45 @@ export const FamilyProfile = ({ familyId, onClose, onEdit, onOpenFamily, onAddSi
             </section>
 
             <section>
-              <Collapsible defaultOpen={missingLabels.length > 0 && missingLabels.length <= 4}>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-xs font-bold text-muted-foreground tracking-wider">תחנות יום רישום</h3>
+                <span className="text-xs font-semibold text-muted-foreground">
+                  {stationsDone}/{STATION_ORDER.length} הושלמו
+                </span>
+              </div>
+              
+              <ul className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                {STATION_ORDER.map((key) => {
+                  const done = !!family.stations?.[key];
+                  return (
+                    <li
+                      key={key}
+                      className={cn(
+                        "flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border transition-colors",
+                        done ? "bg-success-soft border-success/30" : "bg-muted/50 border-border",
+                      )}
+                    >
+                      <span className="font-medium text-sm flex items-center gap-2">
+                        {done ? <Check size={16} className="text-success" /> : <X size={16} className="text-muted-foreground" />}
+                        {STATION_LABELS[key]}
+                      </span>
+                      <Switch
+                        checked={done}
+                        onCheckedChange={() => toggleStation(family.id, key as StationKey)}
+                        disabled={!can.stations}
+                        aria-label={STATION_LABELS[key]}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+
+            <PrincipalCardSection family={family} />
+              </TabsContent>
+              <TabsContent value="docs" className="mt-0 space-y-4">
+            <section>
+              <Collapsible defaultOpen>
                 <div className="flex items-center justify-between mb-2 gap-2">
                   <h3 className="text-xs font-bold text-muted-foreground tracking-wider">מסמכים נדרשים</h3>
                   <span className="text-xs font-semibold text-muted-foreground">
@@ -379,47 +432,14 @@ export const FamilyProfile = ({ familyId, onClose, onEdit, onOpenFamily, onAddSi
               </Collapsible>
             </section>
 
-            <section>
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-bold text-muted-foreground tracking-wider">תחנות יום רישום</h3>
-                <span className="text-xs font-semibold text-muted-foreground">
-                  {stationsDone}/{STATION_ORDER.length} הושלמו
-                </span>
-              </div>
-              <Progress value={(stationsDone / STATION_ORDER.length) * 100} className="h-2 mb-3" />
-              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {STATION_ORDER.map((key) => {
-                  const done = !!family.stations?.[key];
-                  return (
-                    <li
-                      key={key}
-                      className={cn(
-                        "flex items-center justify-between p-3 rounded-xl border transition-colors",
-                        done ? "bg-success-soft border-success/30" : "bg-muted/50 border-border",
-                      )}
-                    >
-                      <span className="font-medium text-sm flex items-center gap-2">
-                        {done ? <Check size={16} className="text-success" /> : <X size={16} className="text-muted-foreground" />}
-                        {STATION_LABELS[key]}
-                      </span>
-                      <Switch
-                        checked={done}
-                        onCheckedChange={() => toggleStation(family.id, key as StationKey)}
-                        disabled={!can.stations}
-                        aria-label={STATION_LABELS[key]}
-                      />
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-
+              </TabsContent>
+              <TabsContent value="meetings" className="mt-0 space-y-4">
+            <EventsSection family={family} open />
+            <LogSection family={family} open />
+              </TabsContent>
+              <TabsContent value="more" className="mt-0 space-y-4">
+            <FullDetailsSection family={family} open />
             <SiblingsSection family={family} onOpenFamily={(id) => onOpenFamily?.(id)} onAddSibling={(p) => onAddSibling?.(p)} />
-            <PrincipalCardSection family={family} />
-            <FullDetailsSection family={family} />
-            <EventsSection family={family} />
-            <LogSection family={family} />
-
             <section>
               <Collapsible open={historyOpen} onOpenChange={setHistoryOpen}>
                 <CollapsibleTrigger className="w-full flex items-center justify-between p-3 rounded-xl border border-border bg-muted/40 hover:bg-muted transition-colors group">
@@ -434,8 +454,9 @@ export const FamilyProfile = ({ familyId, onClose, onEdit, onOpenFamily, onAddSi
                 נוצר {new Date(family.createdAt).toLocaleDateString("he-IL")}
                 {family.updatedAt && ` · עודכן ${new Date(family.updatedAt).toLocaleString("he-IL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`}
               </p>
-            </section>
-          </div>
+            </section>              </TabsContent>
+            </div>
+          </Tabs>
         </DialogContent>
       </Dialog>
 
@@ -464,17 +485,18 @@ export const FamilyProfile = ({ familyId, onClose, onEdit, onOpenFamily, onAddSi
 };
 
 const Chip = ({ children }: { children: React.ReactNode }) => (
-  <span className="bg-primary-foreground/20 backdrop-blur px-3 py-1 rounded-lg font-medium inline-flex items-center gap-1">{children}</span>
+  <span className="bg-primary-foreground/20 backdrop-blur px-2 py-0.5 rounded-md font-medium inline-flex items-center gap-1">{children}</span>
+);
+const HeaderBtn = ({ children, onClick }: { children: React.ReactNode; onClick: () => void }) => (
+  <button type="button" onClick={onClick} className="inline-flex items-center gap-1.5 rounded-lg bg-primary-foreground/15 border border-primary-foreground/30 px-3 py-1.5 text-sm font-semibold hover:bg-primary-foreground/25">
+    {children}
+  </button>
 );
 
 const InfoRow = ({ icon: Icon, label, value }: { icon: typeof User; label: string; value: React.ReactNode }) => (
-  <div className="flex items-center gap-3 p-3 rounded-xl bg-muted/40 border border-border">
-    <div className="size-9 rounded-lg bg-card flex items-center justify-center text-primary border border-border shrink-0">
-      <Icon size={16} />
-    </div>
-    <div className="min-w-0">
-      <div className="text-[11px] text-muted-foreground">{label}</div>
-      <div className="text-sm font-semibold truncate">{value}</div>
-    </div>
+  <div className="flex items-center gap-2 py-1 min-w-0">
+    <Icon size={14} className="text-muted-foreground shrink-0" />
+    <span className="text-xs text-muted-foreground shrink-0">{label}</span>
+    <span className="text-sm font-semibold truncate">{value}</span>
   </div>
 );
