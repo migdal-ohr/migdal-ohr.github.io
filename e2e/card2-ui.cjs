@@ -37,7 +37,7 @@ const S = path.join(__dirname, 'shots'); const BASE = 'http://127.0.0.1:4173';
   console.log('PASS manager got @mention popup');
   await p.screenshot({ path: S + '/card2-01.png' });
   await d.getByRole('tab', { name: 'עוד' }).click(); await p.waitForTimeout(400);
-  await d.getByRole('button', { name: /הוסף אח לתלמיד/ }).click();
+  await d.getByRole('button', { name: /הוספת אח ידנית/ }).click();
   const f = p.getByRole('dialog');
   await f.getByText('הוספת תלמיד חדש').waitFor();
   const last = await f.getByPlaceholder('לדוגמה: כהן').inputValue();

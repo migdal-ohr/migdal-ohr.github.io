@@ -223,16 +223,14 @@ export const demoBackend: Backend = {
 
   async scanIdSlip() {
     await delay(1200);
-    const now = Date.now();
-    const dob = (years: number) => new Date(now - years * 365.25 * 86400000).toISOString().slice(0, 10);
-    return {
-      totalDetected: 5,
-      children: [
-        { fullName: "שמחה", idNumber: "900000018", dateOfBirth: dob(12.4), idValid: true },
-        { fullName: "בנימין", idNumber: "900000026", dateOfBirth: dob(13.6), idValid: true },
-        { fullName: "יהודה", idNumber: "900000034", dateOfBirth: dob(8.2), idValid: true },
-      ],
-    };
+    const P = (firstName: string, idNumber: string, dateOfBirth: string, gender: "זכר" | "נקבה") => ({ firstName, lastName: "כהן-דוגמה", idNumber, dateOfBirth, gender, idValid: true });
+    const children = [
+      P("נחמיה", "271828188", "2011-05-03", "זכר"),
+      P("שירה", "161803390", "2013-01-22", "נקבה"),
+      P("מנחם", "141421354", "2014-09-09", "זכר"),
+      P("יהודה", "223606799", "2019-04-17", "זכר"),
+    ];
+    return { engine: "demo", holder: P("יוסף", "123456782", "1978-03-03", "זכר"), spouse: P("רחל", "876543216", "1981-07-11", "נקבה"), street: "הדוגמה 12", city: "מגדל העמק", children, totalDetected: children.length };
   },
 
   async uploadPhoto(_familyId, blob) {

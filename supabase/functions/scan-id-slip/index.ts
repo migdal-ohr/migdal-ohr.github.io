@@ -1,154 +1,187 @@
-import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
-import { createClient } from 'npm:@supabase/supabase-js@2';
+// Reads an Israeli ID appendix (ספח תעודת זהות): the holder, the spouse, the address and EVERY child
+// (boys and girls). The app decides institution/grade per child; this function only reads the document.
+// AI: Claude (ANTHROPIC_API_KEY) first, Google Gemini (GEMINI_API_KEY) as fallback. No Lovable gateway.
+import Anthropic from "npm:@anthropic-ai/sdk@1.8.0";
+import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
-interface Child {
-  fullName: string;
-  idNumber: string;
-  dateOfBirth: string; // YYYY-MM-DD
-  gender?: string;
-}
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 const MAX_PAGES = 12;
-const MAX_TOTAL_BASE64 = 25 * 1024 * 1024; // ~18MB of images
+const MAX_TOTAL_BASE64 = 25 * 1024 * 1024;
 
-/** Israeli ID (Teudat Zehut) check digit validation. */
 const isValidIsraeliId = (raw: string): boolean => {
-  const id = (raw || '').replace(/\D/g, '');
+  const id = (raw || "").replace(/\D/g, "");
   if (id.length < 5 || id.length > 9) return false;
-  const padded = id.padStart(9, '0');
+  const p = id.padStart(9, "0");
   let sum = 0;
   for (let i = 0; i < 9; i++) {
-    let n = Number(padded[i]) * ((i % 2) + 1);
+    let n = Number(p[i]) * ((i % 2) + 1);
     if (n > 9) n -= 9;
     sum += n;
   }
   return sum % 10 === 0;
 };
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  });
+const PERSON = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    firstName: { type: "string" },
+    lastName: { type: "string" },
+    idNumber: { type: "string" },
+    dateOfBirth: { type: "string" },
+    gender: { type: "string", enum: ["זכר", "נקבה", ""] },
+  },
+  required: ["firstName", "lastName", "idNumber", "dateOfBirth", "gender"],
+};
+const SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    holder: PERSON,
+    spouse: PERSON,
+    street: { type: "string" },
+    city: { type: "string" },
+    children: { type: "array", items: PERSON },
+  },
+  required: ["holder", "spouse", "street", "city", "children"],
+};
+
+const PROMPT = [
+  "You read Israeli ID card appendix pages (ספח תעודת זהות) and copy what is printed. Exact OCR, not guessing.",
+  "Fill:",
+  "- holder: the ID card owner (בעל התעודה) — the person whose name and ID number head the appendix.",
+  "- spouse: פרטי בן/בת הזוג, if printed (else all fields empty).",
+  "- street, city: the address (מען / כתובת). city = the locality name only.",
+  "- children: EVERY child block (ילדים), boys AND girls, any age, in the order printed, across all pages.",
+  "For every person: firstName from 'שם פרטי', lastName from 'שם משפחה' (children usually have none printed — then use the holder's last name),",
+  "idNumber = the digits of 'מספר זהות' (keep leading zeros), dateOfBirth as YYYY-MM-DD from 'תאריך לידה' (convert Hebrew-month or DD/MM/YYYY formats; empty if unreadable),",
+  "gender = 'זכר' or 'נקבה' exactly as printed under 'מין' (empty if not printed).",
+  "Rules: take name, ID, date and gender of a child from the SAME block — never mix fields between blocks or columns.",
+  "Copy Hebrew letters exactly as printed; never replace a name with a more common one. If a field is unreadable, leave it empty rather than guess.",
+  "A page that is not an ID appendix gives no people.",
+].join("\n");
+
+type Person = { firstName: string; lastName: string; idNumber: string; dateOfBirth: string; gender: string };
+type Scan = { holder: Person; spouse: Person; street: string; city: string; children: Person[] };
+
+async function withClaude(key: string, images: string[], mimeType: string): Promise<Scan> {
+  const client = new Anthropic({ apiKey: key, timeout: 140_000, maxRetries: 1 });
+  const res = await client.beta.messages.create({
+    model: Deno.env.get("SCAN_CLAUDE_MODEL") || "claude-opus-5-5",
+    max_tokens: 16000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { effort: "high", format: { type: "json_schema", schema: SCHEMA } },
+    messages: [{
+      role: "user",
+      content: [
+        ...images.map((data) => ({ type: "image" as const, source: { type: "base64" as const, media_type: mimeType as "image/jpeg", data } })),
+        { type: "text" as const, text: PROMPT },
+      ],
+    }],
+  } as never) as unknown as Anthropic.Beta.BetaMessage;
+  if (res.stop_reason === "refusal") throw new Error("refusal");
+  const text = res.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("");
+  return JSON.parse(text);
+}
+
+async function withGemini(key: string, images: string[], mimeType: string): Promise<Scan> {
+  const models = [...new Set([Deno.env.get("SCAN_GEMINI_MODEL") || "gemini-3.8-pro", "gemini-3.5-pro", "gemini-3.8-flash", "gemini-3.5-flash"])];
+  let last = "";
+  const call = (model: string, withSchema: boolean) =>
+    fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [...images.map((data) => ({ inlineData: { mimeType, data } })), { text: PROMPT + (withSchema ? "" : `\nReturn ONLY JSON matching this schema: ${JSON.stringify(SCHEMA)}`) }] }],
+        generationConfig: { temperature: 0, responseMimeType: "application/json", ...(withSchema ? { responseJsonSchema: SCHEMA } : {}), maxOutputTokens: 16000 },
+      }),
+      signal: AbortSignal.timeout(120_000),
+    }).catch((e) => new Response(String(e), { status: 504 }));
+  for (const model of models) {
+    let r = await call(model, true);
+    if (r.status === 400) r = await call(model, false); // older model without JSON-schema support
+    const g = await r.json().catch(() => ({}));
+    if (r.ok) {
+      const text = (g?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string; thought?: boolean }) => (p.thought ? "" : p.text ?? "")).join("");
+      return JSON.parse(text.replace(/^```(?:json)?|```$/g, "").trim());
+    }
+    last = `${model} ${r.status} ${JSON.stringify(g).slice(0, 200)}`;
+    console.error("gemini", last);
+    if (r.status === 429) throw Object.assign(new Error("busy"), { status: 429 });
+  }
+  throw new Error(last || "gemini failed");
+}
+
+const clean = (p?: Partial<Person>, fallbackLast = ""): Person & { idValid: boolean } => {
+  const idNumber = (p?.idNumber || "").replace(/\D/g, "");
+  const dob = (p?.dateOfBirth || "").trim();
+  return {
+    firstName: (p?.firstName || "").trim(),
+    lastName: (p?.lastName || "").trim() || fallbackLast,
+    idNumber,
+    dateOfBirth: /^\d{4}-\d{2}-\d{2}$/.test(dob) ? dob : "",
+    gender: p?.gender === "זכר" || p?.gender === "נקבה" ? p.gender : "",
+    idValid: idNumber ? isValidIsraeliId(idNumber) : false,
+  };
+};
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    // Require authenticated caller (staff) to prevent unauthenticated AI quota abuse.
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) return json({ error: 'Unauthorized' }, 401);
-    const supabaseAuth = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_ANON_KEY')!,
-    );
-    const token = authHeader.replace('Bearer ', '');
-    const { data: claimsData, error: claimsError } = await supabaseAuth.auth.getClaims(token);
-    if (claimsError || !claimsData?.claims || claimsData.claims.role !== 'authenticated') {
-      return json({ error: 'Unauthorized' }, 401);
-    }
-
-    const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
-    if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY not configured');
+    const auth = req.headers.get("Authorization");
+    if (!auth?.startsWith("Bearer ")) return json({ error: "Unauthorized" }, 401);
+    const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
+    const { data: u } = await sb.auth.getUser();
+    if (!u?.user) return json({ error: "Unauthorized" }, 401);
 
     const body = await req.json();
-    const mimeType: string = body.mimeType || 'image/jpeg';
-    const images: string[] = Array.isArray(body.images) && body.images.length > 0
-      ? body.images
-      : (body.imageBase64 ? [body.imageBase64] : []);
-
-    if (images.length === 0) return json({ error: 'images or imageBase64 required' }, 400);
+    const mimeType: string = /^image\/(jpeg|png|webp|gif)$/.test(body.mimeType) ? body.mimeType : "image/jpeg";
+    const images: string[] = Array.isArray(body.images) && body.images.length ? body.images : body.imageBase64 ? [body.imageBase64] : [];
+    if (!images.length) return json({ error: "לא התקבלה תמונה" }, 400);
     if (images.length > MAX_PAGES) return json({ error: `עד ${MAX_PAGES} עמודים בקובץ אחד` }, 413);
-    const total = images.reduce((s, b) => s + (b?.length ?? 0), 0);
-    if (total > MAX_TOTAL_BASE64) return json({ error: 'הקובץ גדול מדי לסריקה' }, 413);
+    if (images.reduce((s, b) => s + (b?.length ?? 0), 0) > MAX_TOTAL_BASE64) return json({ error: "הקובץ גדול מדי לסריקה" }, 413);
 
-    const imageParts = images.map((b64) => ({
-      type: 'image_url',
-      image_url: { url: `data:${mimeType};base64,${b64}` },
-    }));
+    const claudeKey = Deno.env.get("ANTHROPIC_API_KEY");
+    const geminiKey = Deno.env.get("GEMINI_API_KEY");
+    if (!claudeKey && !geminiKey) return json({ error: "הסריקה עוד לא הופעלה (חסר מפתח AI). פנו למנהל המערכת." }, 503);
 
-    const aiRes = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${LOVABLE_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'google/gemini-2.5-flash',
-        temperature: 0,
-        messages: [
-          {
-            role: 'system',
-            content: [
-              'You are a strict, dumb OCR machine. DO NOT guess, infer, or autocomplete Hebrew names. Read the pixels exactly. Do not invent names under any circumstances.',
-              'Your only job is raw visual OCR from Israeli ID appendix documents (ספח תעודת זהות). Prioritize exact printed text extraction over language-model reasoning.',
-              '',
-              'CRITICAL LAYOUT RULES — READ CAREFULLY:',
-              '1. The document contains a GRID of distinct child BLOCKS arranged in TWO COLUMNS (a right column and a left column, since the document is Hebrew RTL). Each block is a self-contained rectangle that holds ONE child\'s data.',
-              '2. Each block contains exact printed key-value labels. Within EACH block, explicitly locate these labels and extract ONLY the value next to the same label in the same physical block:',
-              '   - "שם הפרטי" -> first name / Hebrew name value. Copy the visible Hebrew letters exactly as printed.',
-              '   - "מספר זהות" -> 9-digit ID number value.',
-              '   - "תאריך לידה" -> date of birth value, converted to YYYY-MM-DD when clearly readable.',
-              '   - "מין" -> gender value, exactly "זכר" or "נקבה" when printed.',
-              '3. You MUST extract Name + ID + DOB + Gender from the EXACT SAME physical block. It is STRICTLY FORBIDDEN to combine a name from one block/column with an ID, DOB, or Gender from a different block/column. If you are not 100% sure two fields belong to the same block, leave the uncertain field empty rather than guessing.',
-              '4. Process blocks one at a time. Visually isolate the block boundaries (borders, spacing, alignment) before reading the text inside it.',
-              '',
-              'HEBREW READING RULES:',
-              '5. Read the Hebrew letters EXACTLY as printed. Do NOT invent, guess, infer, autocomplete, autocorrect, normalize, or substitute a more common Hebrew name. If the name field is blurry, copy only the visible letters or use an empty string. Never create a plausible name from context.',
-              '6. Forbidden hallucination examples: do NOT output "יואל" when the document shows "יסכה"; do NOT output "יוחנן אליפז" unless those exact letters are visibly printed in the "שם הפרטי" value of that same block.',
-              '7. A correct ID number or date of birth does NOT justify guessing the name. If the name is not clearly readable, fullName must be an empty string.',
-              '8. Do not translate or transliterate. Keep the original Hebrew spelling.',
-              '',
-              'COMPLETENESS RULES:',
-              '9. Scan EVERY block across ALL provided page images. Do not skip any child, even if the row looks partial or continues on another page.',
-              '10. Extract ALL children exactly as printed, including adults and infants. DO NOT filter by age. Gender filtering is performed by backend code after extraction.',
-              '',
-              'OUTPUT: Return ONLY strict JSON. No prose, no markdown. Use this exact shape: {"children":[{"fullName":"","idNumber":"","dateOfBirth":"YYYY-MM-DD","gender":"זכר"}]}. Use empty strings for unreadable fields.',
-            ].join('\n'),
-          },
-          {
-            role: 'user',
-            content: [
-              {
-                type: 'text',
-                text: 'Perform strict OCR on every child block from these Israeli ID appendix pages. For EACH self-contained block, look for the exact labels "שם הפרטי", "מספר זהות", "תאריך לידה", and "מין", then extract only the value printed beside each label in that SAME block. Never mix columns or blocks. Never guess or autocomplete Hebrew names; if the printed name is not clearly readable, use an empty string. Return strictly as JSON: {"children":[{"fullName":"<Hebrew letters exactly as printed beside שם הפרטי>","idNumber":"<9 digits beside מספר זהות>","dateOfBirth":"YYYY-MM-DD from תאריך לידה>","gender":"זכר or נקבה from מין"}]}. Include EVERY block on EVERY page before any filtering.',
-              },
-              ...imageParts,
-            ],
-          },
-        ],
-        response_format: { type: 'json_object' },
-      }),
+    let scan: Scan | null = null;
+    let engine = "";
+    if (claudeKey) {
+      try { scan = await withClaude(claudeKey, images, mimeType); engine = "claude"; } catch (e) { console.error("claude", String(e).slice(0, 300)); }
+    }
+    if (!scan && geminiKey) {
+      try { scan = await withGemini(geminiKey, images, mimeType); engine = "gemini"; } catch (e) {
+        if ((e as { status?: number }).status === 429) return json({ error: "יותר מדי סריקות ברגע זה. נסו שוב בעוד דקה." }, 429);
+        console.error("gemini", String(e).slice(0, 300));
+      }
+    }
+    if (!scan) return json({ error: "לא הצלחתי לקרוא את הקובץ. נסו תמונה ברורה יותר." }, 502);
+
+    const holder = clean(scan.holder);
+    const family = holder.lastName;
+    const children = (scan.children ?? [])
+      .map((c) => clean(c, family))
+      .filter((c) => c.firstName || c.idNumber)
+      .map((c) => ({ ...c, fullName: [c.firstName, c.lastName].filter(Boolean).join(" ") }));
+    return json({
+      engine,
+      holder,
+      spouse: clean(scan.spouse, family),
+      street: (scan.street || "").trim(),
+      city: (scan.city || "").trim(),
+      children,
+      totalDetected: children.length,
     });
-
-    if (!aiRes.ok) {
-      const text = await aiRes.text();
-      if (aiRes.status === 429) return json({ error: 'יותר מדי סריקות ברגע זה — נסו שוב בעוד דקה' }, 429);
-      if (aiRes.status === 402) return json({ error: 'נגמרה מכסת ה-AI בחשבון Lovable' }, 402);
-      return json({ error: `AI gateway ${aiRes.status}: ${text.slice(0, 300)}` }, 502);
-    }
-
-    const aiJson = await aiRes.json();
-    const content: string = aiJson.choices?.[0]?.message?.content ?? '{}';
-    let parsed: { children?: Child[] } = {};
-    try {
-      parsed = JSON.parse(content.replace(/^```(?:json)?|```$/g, '').trim());
-    } catch {
-      parsed = {};
-    }
-    const children = Array.isArray(parsed.children) ? parsed.children : [];
-    const boysOnly = children
-      .filter((child) => (child.gender || '').trim() === 'זכר')
-      .map((c) => ({
-        fullName: (c.fullName || '').trim(),
-        idNumber: (c.idNumber || '').replace(/\D/g, ''),
-        dateOfBirth: (c.dateOfBirth || '').trim(),
-        idValid: isValidIsraeliId(c.idNumber || ''),
-      }));
-
-    return json({ children: boysOnly, totalDetected: children.length });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Unknown error';
-    return json({ error: msg }, 500);
+    return json({ error: err instanceof Error ? err.message : "Unknown error" }, 500);
   }
 });

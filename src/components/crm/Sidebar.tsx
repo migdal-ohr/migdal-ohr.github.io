@@ -45,7 +45,7 @@ const items: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "kanban", label: "סטטוס תלמידים", icon: Kanban },
   { id: "calendar", label: "לוח שנה", icon: CalendarDays },
   { id: "persuasion", label: "תלמידים לשכנוע", icon: HeartHandshake },
-  { id: "potentials", label: "פוטנציאלים", icon: ScanLine },
+  { id: "potentials", label: "סריקת ספח", icon: ScanLine },
   { id: "stats", label: "סטטיסטיקות", icon: BarChart3 },
   { id: "archive", label: "ארכיון", icon: Archive },
   { id: "principal", label: "החלטות מנהל", icon: Gavel },

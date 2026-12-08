@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCan } from "@/lib/session";
 import { ScanLine, Upload, Loader2, UserPlus, Trash2, Check, FileImage, FileText, AlertTriangle, ExternalLink } from "lucide-react";
-import { api, type PotentialRow, type ScannedChild } from "@/lib/api";
+import { api, type PotentialRow } from "@/lib/api";
+import { SlipScanDialog } from "@/components/crm/scan/SlipScanDialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -36,18 +37,14 @@ const formatDate = (iso: string) => {
   return isNaN(+d) ? iso : d.toLocaleDateString("he-IL");
 };
 
-const MAX_FILE_MB = 20;
 
 export const PotentialsView = ({ onOpenFamily }: { onOpenFamily?: (id: string) => void }) => {
   const { addFamily, allFamilies } = useCrm();
   const can = useCan();
   const [rows, setRows] = useState<PotentialRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [scanning, setScanning] = useState(false);
-  const [scanLabel, setScanLabel] = useState("מנתח את הספח...");
-  const [dragOver, setDragOver] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
   const [showConverted, setShowConverted] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const familyByIdNumber = useMemo(() => {
     const m = new Map<string, string>();
@@ -70,87 +67,6 @@ export const PotentialsView = ({ onOpenFamily }: { onOpenFamily?: (id: string) =
   useEffect(() => {
     fetchRows();
   }, [fetchRows]);
-
-  const fileToBase64 = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const r = new FileReader();
-      r.onload = () => {
-        const s = String(r.result || "");
-        const idx = s.indexOf(",");
-        resolve(idx >= 0 ? s.slice(idx + 1) : s);
-      };
-      r.onerror = reject;
-      r.readAsDataURL(file);
-    });
-
-  const renderPdfAllPagesToJpegs = async (file: File): Promise<string[]> => {
-    const pdfjsLib = await import("pdfjs-dist");
-    const worker = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-    pdfjsLib.GlobalWorkerOptions.workerSrc = worker;
-    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-    const out: string[] = [];
-    for (let i = 1; i <= Math.min(pdf.numPages, 12); i++) {
-      setScanLabel(`מעבד עמוד ${i} מתוך ${pdf.numPages}...`);
-      const page = await pdf.getPage(i);
-      const viewport = page.getViewport({ scale: 2 });
-      const canvas = document.createElement("canvas");
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
-      const ctx = canvas.getContext("2d")!;
-      await page.render({ canvasContext: ctx, viewport, canvas }).promise;
-      out.push(canvas.toDataURL("image/jpeg", 0.9).split(",")[1]);
-    }
-    return out;
-  };
-
-  const handleFile = async (file: File) => {
-    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-    const isImage = file.type.startsWith("image/");
-    if (!isPdf && !isImage) return toast.error("יש להעלות קובץ תמונה או PDF");
-    if (file.size > MAX_FILE_MB * 1024 * 1024) return toast.error(`הקובץ גדול מ-${MAX_FILE_MB}MB`);
-    setScanLabel(isPdf ? "מעבד קובץ PDF..." : "מנתח את הספח...");
-    setScanning(true);
-    try {
-      const images = isPdf ? await renderPdfAllPagesToJpegs(file) : [await fileToBase64(file)];
-      setScanLabel(`מנתח ${images.length > 1 ? `${images.length} עמודים` : "את הספח"} בעזרת AI...`);
-      const { children, totalDetected } = await api.scanIdSlip(images, isPdf ? "image/jpeg" : file.type || "image/jpeg");
-      if (!children || children.length === 0) {
-        toast.warning(totalDetected ? `זוהו ${totalDetected} ילדים, אך אין בנים בקובץ` : "לא זוהו ילדים בקובץ");
-        return;
-      }
-      const relevant = (children as ScannedChild[])
-        .map((c) => ({ ...c, grade: matchGrade(c.dateOfBirth) }))
-        .filter((c) => c.grade !== null) as (ScannedChild & { grade: Grade })[];
-
-      if (relevant.length === 0) {
-        toast.info(`זוהו ${children.length} בנים, אך אף אחד לא בטווח הגילאים הרלוונטי`);
-        return;
-      }
-      const already = relevant.filter((c) => c.idNumber && familyByIdNumber.has(normalizeId(c.idNumber)));
-      const fresh = relevant.filter((c) => !(c.idNumber && familyByIdNumber.has(normalizeId(c.idNumber))));
-      const inserted = await api.insertPotentials(
-        fresh.map((c) => ({
-          full_name: c.fullName || "(שם לא ברור)",
-          id_number: c.idNumber || null,
-          date_of_birth: c.dateOfBirth,
-          grade: c.grade,
-          source: file.name,
-        })),
-      );
-      const parts = [`נוספו ${inserted} פוטנציאלים`];
-      if (already.length) parts.push(`${already.length} כבר רשומים במערכת`);
-      if (fresh.length - inserted > 0) parts.push(`${fresh.length - inserted} כבר היו ברשימה`);
-      const badIds = relevant.filter((c) => c.idValid === false).length;
-      if (badIds) parts.push(`⚠ ${badIds} ת.ז. לא תקינות — לבדוק ידנית`);
-      toast.success(parts.join(" · "), { duration: 8000 });
-      await fetchRows();
-    } catch (e) {
-      toast.error("הסריקה נכשלה: " + (e instanceof Error ? e.message : "שגיאה לא ידועה"));
-    } finally {
-      setScanning(false);
-      if (inputRef.current) inputRef.current.value = "";
-    }
-  };
 
   const convertToApplicant = async (row: PotentialRow) => {
     if (row.converted) return;
@@ -199,66 +115,35 @@ export const PotentialsView = ({ onOpenFamily }: { onOpenFamily?: (id: string) =
             <ScanLine className="text-primary-foreground" size={22} />
           </div>
           <div>
-            <h1 className="font-display font-bold text-2xl">בוט פוטנציאלים</h1>
-            <p className="text-sm text-muted-foreground">סריקת ספח תעודת זהות וזיהוי אחים בגילאים הרלוונטיים (כיתות ו׳–י״ב)</p>
+            <h1 className="font-display font-bold text-2xl">סריקת ספח</h1>
+            <p className="text-sm text-muted-foreground">מעלים ספח, בודקים, ובלחיצה אחת נוצר כרטיס לכל ילד</p>
           </div>
         </div>
       </header>
 
+      <SlipScanDialog open={scanOpen} onOpenChange={setScanOpen} onOpenFamily={onOpenFamily} />
       <Card
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragOver(true);
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragOver(false);
-          const f = e.dataTransfer.files?.[0];
-          if (f) handleFile(f);
-        }}
-        onClick={() => !scanning && can.edit && inputRef.current?.click()}
+        onClick={() => can.add && setScanOpen(true)}
         role="button"
         tabIndex={0}
-        className={`p-10 border-2 border-dashed cursor-pointer transition-colors text-center ${
-          dragOver ? "border-primary bg-primary/5" : "border-border hover:border-primary/60 hover:bg-muted/30"
-        }`}
+        onKeyDown={(e) => e.key === "Enter" && can.add && setScanOpen(true)}
+        className="p-10 border-2 border-dashed cursor-pointer transition-colors text-center border-border hover:border-primary/60 hover:bg-muted/30"
       >
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/*,application/pdf,.pdf"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) handleFile(f);
-          }}
-        />
         <div className="flex flex-col items-center gap-3">
-          {scanning ? (
-            <>
-              <Loader2 className="size-10 text-primary animate-spin" />
-              <p className="font-medium">{scanLabel}</p>
-              <p className="text-sm text-muted-foreground">זיהוי שמות, ת.ז ותאריכי לידה</p>
-            </>
-          ) : (
-            <>
-              <div className="size-14 rounded-2xl bg-primary/10 flex items-center justify-center">
-                <Upload className="text-primary" size={28} />
-              </div>
-              <p className="font-display font-semibold text-lg">העלאת ספח תעודת זהות</p>
-              <p className="text-sm text-muted-foreground">גררו קובץ תמונה או PDF לכאן או לחצו לבחירת קובץ</p>
-              <p className="text-xs text-muted-foreground flex items-center gap-2">
-                <span className="inline-flex items-center gap-1">
-                  <FileImage size={14} /> JPG / PNG
-                </span>
-                <span>·</span>
-                <span className="inline-flex items-center gap-1">
-                  <FileText size={14} /> PDF (עד 12 עמודים)
-                </span>
-              </p>
-            </>
-          )}
+          <div className="size-14 rounded-2xl bg-primary/10 flex items-center justify-center">
+            <Upload className="text-primary" size={28} />
+          </div>
+          <p className="font-display font-semibold text-lg">סריקת ספח תעודת זהות</p>
+          <p className="text-sm text-muted-foreground">כל הילדים בספח, בנים ובנות, מקבלים כרטיס במוסד ובכיתה שמתאימים לגיל</p>
+          <p className="text-xs text-muted-foreground flex items-center gap-2">
+            <span className="inline-flex items-center gap-1">
+              <FileImage size={14} /> תמונה / צילום בטלפון
+            </span>
+            <span>·</span>
+            <span className="inline-flex items-center gap-1">
+              <FileText size={14} /> PDF (עד 12 עמודים)
+            </span>
+          </p>
         </div>
       </Card>
 

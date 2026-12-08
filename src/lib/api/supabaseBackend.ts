@@ -315,7 +315,7 @@ export const supabaseBackend: Backend = {
       }
       throw new Error(error.message);
     }
-    return data as { children: never[]; totalDetected?: number };
+    return data as import("@/lib/slip").SlipScan;
   },
 
   async uploadPhoto(familyId, blob) {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarPlus, ChevronDown, Phone, MessageSquare, StickyNote, Trash2, Users, UserPlus, Check, X, Loader2, ClipboardList, IdCard } from "lucide-react";
+import { CalendarPlus, ChevronDown, Phone, MessageSquare, StickyNote, Trash2, Users, UserPlus, Check, X, Loader2, ClipboardList, IdCard, ScanLine } from "lucide-react";
+import { SlipScanDialog } from "@/components/crm/scan/SlipScanDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -425,6 +426,7 @@ export const LogSection = ({ family, open }: { family: Family; open?: boolean })
 export const SiblingsSection = ({ family, onOpenFamily, onAddSibling }: { family: Family; onOpenFamily: (id: string) => void; onAddSibling: (prefill: Partial<Family>) => void }) => {
   const { can } = useSession();
   const { allFamilies, updateFamily } = useCrm();
+  const [scanOpen, setScanOpen] = useState(false);
   const group = family.familyGroup;
   const siblings = useMemo(() => (group ? allFamilies.filter((f) => f.familyGroup === group && f.id !== family.id) : []), [allFamilies, group, family.id]);
 
@@ -447,6 +449,7 @@ export const SiblingsSection = ({ family, onOpenFamily, onAddSibling }: { family
   if (!siblings.length && !can.add) return null;
   return (
     <section>
+      <SlipScanDialog open={scanOpen} onOpenChange={setScanOpen} base={family} onOpenFamily={onOpenFamily} />
       <h3 className="text-xs font-bold text-muted-foreground tracking-wider mb-3 flex items-center gap-1">
         <Users size={13} /> אחים במערכת
       </h3>
@@ -457,9 +460,14 @@ export const SiblingsSection = ({ family, onOpenFamily, onAddSibling }: { family
           </button>
         ))}
         {can.add && (
-          <Button size="sm" variant="outline" onClick={add}>
-            <UserPlus size={14} /> הוסף אח לתלמיד
-          </Button>
+          <>
+            <Button size="sm" onClick={() => setScanOpen(true)}>
+              <ScanLine size={14} /> הוספת כל האחים מספח
+            </Button>
+            <Button size="sm" variant="outline" onClick={add}>
+              <UserPlus size={14} /> הוספת אח ידנית
+            </Button>
+          </>
         )}
       </div>
     </section>

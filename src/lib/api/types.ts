@@ -75,7 +75,7 @@ export interface Backend {
   insertPotentials(rows: Omit<PotentialRow, "id" | "created_at" | "converted" | "converted_family_id">[]): Promise<number>;
   updatePotential(id: string, patch: Partial<PotentialRow>): Promise<void>;
   deletePotential(id: string): Promise<void>;
-  scanIdSlip(images: string[], mimeType: string): Promise<{ children: ScannedChild[]; totalDetected?: number }>;
+  scanIdSlip(images: string[], mimeType: string): Promise<import("@/lib/slip").SlipScan>;
   uploadPhoto(familyId: string, blob: Blob): Promise<string>;
   photoUrl(path: string): Promise<string | null>;
   /** Upload a scanned document file; returns storage path. */
