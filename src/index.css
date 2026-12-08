@@ -83,6 +83,23 @@
     --border: 220 20% 22%;
     --input: 220 20% 22%;
     --ring: 230 80% 65%;
+    --success: 152 55% 48%;
+    --success-soft: 152 40% 16%;
+    --warning: 38 92% 58%;
+    --warning-foreground: 40 90% 85%;
+    --warning-soft: 38 50% 16%;
+    --info: 210 85% 62%;
+    --info-soft: 210 50% 18%;
+    --col-leads: 210 40% 16%;
+    --col-meeting: 270 30% 18%;
+    --col-docs: 40 40% 15%;
+    --col-done: 152 35% 14%;
+    --gradient-primary: linear-gradient(135deg, hsl(230 70% 56%), hsl(260 70% 60%));
+    --gradient-soft: linear-gradient(180deg, hsl(222 30% 10%), hsl(222 30% 8%));
+    --shadow-soft: 0 1px 2px hsl(0 0% 0% / 0.3), 0 4px 16px hsl(0 0% 0% / 0.25);
+    --shadow-card: 0 1px 3px hsl(0 0% 0% / 0.3), 0 8px 24px hsl(0 0% 0% / 0.2);
+    --shadow-pop: 0 12px 32px hsl(0 0% 0% / 0.45);
+    color-scheme: dark;
   }
 }
 

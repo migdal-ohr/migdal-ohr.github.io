@@ -127,12 +127,13 @@ const ok = (name, cond, extra = '') => { results.push(`${cond ? 'PASS' : 'FAIL'}
   // stats
   await page.getByRole('button', { name: /סטטיסטיקות/ }).first().click();
   await page.getByText('בקרת איכות נתונים').waitFor();
+  await page.locator('[data-testid=report-quality] > button').click(); // reports are closed until clicked
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/10-stats.png`, fullPage: true });
   ok('stats + duplicates found', await page.getByText('כפילויות אפשריות').isVisible());
 
   // persuasion, potentials, archive
-  for (const [nav, marker, file] of [['תלמידים לשכנוע', 'משפחות שביטלו', '11-persuasion'], ['פוטנציאלים', 'העלאת ספח', '12-potentials'], ['ארכיון', 'ארכיון תלמידים', '13-archive']]) {
+  for (const [nav, marker, file] of [['תלמידים לשכנוע', 'משפחות שביטלו', '11-persuasion'], ['סריקת ספח', 'תלמידים פוטנציאליים', '12-potentials'], ['ארכיון', 'ארכיון תלמידים', '13-archive']]) {
     await page.getByRole('button', { name: new RegExp(nav) }).first().click();
     await page.getByText(marker).first().waitFor();
     await page.screenshot({ path: `${SHOTS}/${file}.png` });

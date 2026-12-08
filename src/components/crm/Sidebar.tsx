@@ -160,24 +160,8 @@ export const SidebarContent = ({ view, onChange, onNavigate, onOpenSearch }: Pro
       </nav>
       {!can.principalOnly && (
         <div className="p-4 m-3 rounded-xl bg-gradient-soft border border-border text-xs text-muted-foreground space-y-2">
-          {years.length > 1 ? (
-            <Select value={yearId ?? undefined} onValueChange={setYearId}>
-              <SelectTrigger className="h-8 bg-card text-xs font-semibold" aria-label="שנת רישום">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {years.map((y) => (
-                  <SelectItem key={y.id} value={y.id}>
-                    רישום לשנה״ל {y.name}
-                    {y.is_current ? " (נוכחית)" : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : (
-            <div className="font-semibold text-foreground">{selectedYear ? `רישום לשנה״ל ${selectedYear.name}` : schoolYear()}</div>
-          )}
-          {selectedYear && !selectedYear.is_current && <div className="text-warning-foreground font-semibold">צפייה בשנה קודמת</div>}
+          <div className="font-semibold text-foreground">{selectedYear ? `רישום לשנה״ל ${selectedYear.name}` : schoolYear()}</div>
+          {selectedYear && !selectedYear.is_current && <div className="text-amber-700 dark:text-amber-300 font-semibold">צפייה בשנה קודמת</div>}
           <div className="flex justify-between">
             <span>השלימו רישום</span>
             <span className="font-bold text-foreground">

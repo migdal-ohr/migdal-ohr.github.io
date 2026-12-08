@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { YearPicker, OldYearBanner, ThemeToggle } from "@/components/crm/TopBar";
 import { Logo } from "@/components/Logo";
 import { Menu, Search, Loader2, RefreshCw, FlaskConical } from "lucide-react";
 import { CrmProvider, useCrm } from "@/store/crmStore";
@@ -162,6 +163,8 @@ const Shell = () => {
             {backendKind === "demo" && <FlaskConical size={16} className="text-amber-600" aria-label="מצב הדגמה" />}
           </div>
           <div className="flex items-center gap-1">
+            <YearPicker compact />
+            <ThemeToggle />
             {!principalOnly && (
               <Button variant="ghost" size="icon" aria-label="חיפוש מהיר" onClick={() => setPaletteOpen(true)}>
                 <Search />
@@ -181,7 +184,14 @@ const Shell = () => {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-10 overflow-x-hidden">
+        <main className="flex-1 p-4 sm:p-6 lg:p-10 lg:pt-6 overflow-x-hidden">
+          {!fileId && (
+            <div className="hidden lg:flex items-center justify-end gap-2 mb-4 print:hidden">
+              <YearPicker />
+              <ThemeToggle className="size-10" />
+            </div>
+          )}
+          {!loading && !error && <OldYearBanner className="mb-4 print:hidden" />}
           {loading ? (
             <div className="h-[60vh] flex flex-col items-center justify-center gap-3 text-muted-foreground">
               <Loader2 className="animate-spin text-primary" size={40} />

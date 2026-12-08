@@ -59,6 +59,9 @@ export const REGISTRATION_TRACK_BADGE: Record<string, string> = {
   metivta: "bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-900/40 dark:text-blue-200 dark:border-blue-700",
   yeshiva_ketana: "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/40 dark:text-emerald-200 dark:border-emerald-700",
   maor_israel: "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-900/40 dark:text-amber-100 dark:border-amber-700",
+  afikei_or: "bg-pink-100 text-pink-800 border-pink-300 dark:bg-pink-900/40 dark:text-pink-200 dark:border-pink-700",
+  midrasha: "bg-violet-100 text-violet-800 border-violet-300 dark:bg-violet-900/40 dark:text-violet-200 dark:border-violet-700",
+  tzur_israel: "bg-cyan-100 text-cyan-800 border-cyan-300 dark:bg-cyan-900/40 dark:text-cyan-200 dark:border-cyan-700",
 };
 
 /* ---------- Family selection fields (drive dynamic doc list) ---------- */
@@ -384,6 +387,9 @@ export const TRACK_HEX: Record<string, string> = {
   metivta: "#3b82f6",
   yeshiva_ketana: "#10b981",
   maor_israel: "#f59e0b",
+  afikei_or: "#ec4899",
+  midrasha: "#8b5cf6",
+  tzur_israel: "#06b6d4",
 };
 
 /** Docs that are still missing for a family (labels). */
@@ -395,12 +401,12 @@ export const stationsDoneCount = (f: Family): number =>
 
 /* ---------- Institutions (tracks) are a managed list; keep the label maps in sync ---------- */
 const EXTRA_BADGES = [
-  "bg-rose-100 text-rose-800 border-rose-300",
-  "bg-violet-100 text-violet-800 border-violet-300",
-  "bg-cyan-100 text-cyan-800 border-cyan-300",
-  "bg-lime-100 text-lime-800 border-lime-300",
+  "bg-lime-100 text-lime-800 border-lime-300 dark:bg-lime-900/40 dark:text-lime-200 dark:border-lime-700",
+  "bg-orange-100 text-orange-800 border-orange-300 dark:bg-orange-900/40 dark:text-orange-200 dark:border-orange-700",
+  "bg-teal-100 text-teal-800 border-teal-300 dark:bg-teal-900/40 dark:text-teal-200 dark:border-teal-700",
+  "bg-fuchsia-100 text-fuchsia-800 border-fuchsia-300 dark:bg-fuchsia-900/40 dark:text-fuchsia-200 dark:border-fuchsia-700",
 ];
-const EXTRA_HEX = ["#f43f5e", "#8b5cf6", "#06b6d4", "#84cc16"];
+const EXTRA_HEX = ["#84cc16", "#f97316", "#14b8a6", "#d946ef"];
 /** Called once the institutions table is loaded: new institutions get labels, colours and a place in the order. */
 export const setInstitutionNames = (list: { key: string; name: string; is_active: boolean; sort: number }[]) => {
   if (!list.length) return;

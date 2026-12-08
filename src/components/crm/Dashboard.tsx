@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { useCan } from "@/lib/session";
-import { Calendar, Users, AlertTriangle, Clock, UserPlus, CalendarX, CheckCircle2, ArrowLeft } from "lucide-react";
+import { Calendar, Users, AlertTriangle, Clock, UserPlus, CalendarX, CheckCircle2, ArrowLeft, ScanLine } from "lucide-react";
+import { SlipScanDialog } from "./scan/SlipScanDialog";
+import { YearOverYearBar } from "./stats/YearOverYear";
 import { useCrm } from "@/store/crmStore";
 import { GRADE_LABEL, STATION_ORDER, RegistrationTrack, REGISTRATION_TRACK_LABELS, REGISTRATION_TRACK_ORDER, getMissingDocuments } from "@/types/crm";
 import { Button } from "@/components/ui/button";
@@ -33,11 +35,9 @@ export const Dashboard = ({ onOpenFamily, onAddStudent, onNavigate }: Props) => 
   const [trackFilter, setTrackFilter] = useState<RegistrationTrack | "all">("all");
   const [focus, setFocus] = useState<Priority | null>(null);
   const [queue, setQueue] = useState<null | "tomorrow" | "docs">(null);
+  const [scanOpen, setScanOpen] = useState(false);
 
-  const filteredFamilies = useMemo(
-    () => families.filter((f) => matchesTrack(f, trackFilter)),
-    [families, trackFilter],
-  );
+  const filteredFamilies = useMemo(() => families.filter((f) => matchesTrack(f, trackFilter)), [families, trackFilter]);
   const filteredIds = useMemo(() => new Set(filteredFamilies.map((f) => f.id)), [filteredFamilies]);
 
   const today = new Date();
@@ -67,7 +67,11 @@ export const Dashboard = ({ onOpenFamily, onAddStudent, onNavigate }: Props) => 
       .filter((f): f is NonNullable<typeof f> => !!f && !f.isArchived);
   }, [appointments, getFamily]);
 
-  const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
+  const fmtTime = (iso: string) =>
+    new Date(iso).toLocaleTimeString("he-IL", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
 
   return (
     <div className="space-y-5 animate-fade-in max-w-6xl">
@@ -75,11 +79,21 @@ export const Dashboard = ({ onOpenFamily, onAddStudent, onNavigate }: Props) => 
         <div>
           <h2 className="font-display text-2xl sm:text-3xl font-bold">{greeting()}, צוות הרישום 👋</h2>
           <p className="text-muted-foreground text-sm mt-0.5">
-            {today.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" })} · {hebrewDate(today)}
+            {today.toLocaleDateString("he-IL", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            })}{" "}
+            · {hebrewDate(today)}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <TrackSelect value={trackFilter} onChange={setTrackFilter} />
+          {can.edit && (
+            <Button variant="outline" onClick={() => setScanOpen(true)} className="gap-2 bg-card" title="מעלים ספח תעודת זהות — ונוצר כרטיס לכל ילד">
+              <ScanLine size={17} /> סריקת ספח
+            </Button>
+          )}
           {can.edit && (
             <Button onClick={onAddStudent} className="shadow-soft gap-2">
               <UserPlus size={17} /> הוסף תלמיד חדש
@@ -103,6 +117,10 @@ export const Dashboard = ({ onOpenFamily, onAddStudent, onNavigate }: Props) => 
         <StatCard icon={CheckCircle2} label="השלימו רישום" value={complete} tone="success" onClick={() => onNavigate?.("stats")} />
       </div>
 
+      <YearOverYearBar onClick={() => onNavigate?.("stats")} />
+
+      {can.edit && <SlipScanDialog open={scanOpen} onOpenChange={setScanOpen} onOpenFamily={onOpenFamily} />}
+
       {reschedule.length > 0 && (
         <button
           type="button"
@@ -121,7 +139,14 @@ export const Dashboard = ({ onOpenFamily, onAddStudent, onNavigate }: Props) => 
           <TodayTasks
             onOpenFamily={onOpenFamily}
             focus={focus}
-            onRound={can.edit ? { tomorrow: () => setQueue("tomorrow"), docs: () => setQueue("docs") } : undefined}
+            onRound={
+              can.edit
+                ? {
+                    tomorrow: () => setQueue("tomorrow"),
+                    docs: () => setQueue("docs"),
+                  }
+                : undefined
+            }
           />
         </div>
         <section className="card-elev p-5 lg:col-span-2">
@@ -141,7 +166,11 @@ export const Dashboard = ({ onOpenFamily, onAddStudent, onNavigate }: Props) => 
                 const stationsDone = STATION_ORDER.filter((k) => f.stations?.[k]).length;
                 return (
                   <li key={a.id}>
-                    <button type="button" onClick={() => onOpenFamily(f.id)} className="w-full flex items-center gap-3 py-2 text-right hover:bg-muted/50 rounded-lg px-1">
+                    <button
+                      type="button"
+                      onClick={() => onOpenFamily(f.id)}
+                      className="w-full flex items-center gap-3 py-2 text-right hover:bg-muted/50 rounded-lg px-1"
+                    >
                       <span className="text-xs font-bold tabular-nums rounded-md bg-primary/10 text-primary px-1.5 py-1 shrink-0">{fmtTime(a.date)}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium text-sm truncate">

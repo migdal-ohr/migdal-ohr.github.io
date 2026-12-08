@@ -51,6 +51,8 @@ import {
   Users,
   MessageSquare,
   Printer,
+  LayoutGrid,
+  List as ListIcon,
 } from "lucide-react";
 import { FormsDialog } from "@/components/crm/forms/FormsDialog";
 import { StudentAvatar } from "@/components/crm/StudentAvatar";
@@ -104,6 +106,21 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
   const [recruiter, setRecruiter] = useState<string>(saved.recruiter ?? "all");
   const { recruiters } = useRecruiters();
   const [showArchived, setShowArchived] = useState<boolean>(saved.showArchived ?? false);
+  const [viewMode, setViewMode] = useState<"table" | "gallery">(() => {
+    try {
+      return localStorage.getItem("students.viewMode") === "gallery" ? "gallery" : "table";
+    } catch {
+      return "table";
+    }
+  });
+  const chooseView = (m: "table" | "gallery") => {
+    setViewMode(m);
+    try {
+      localStorage.setItem("students.viewMode", m);
+    } catch {
+      /* private mode */
+    }
+  };
   const [sortKey, setSortKey] = useState<SortKey>(saved.sortKey ?? "updated");
   const [sortDir, setSortDir] = useState<"asc" | "desc">(saved.sortDir ?? "desc");
   const [pageSize, setPageSize] = useState<number>(saved.pageSize ?? 50);
@@ -118,7 +135,22 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
     try {
       sessionStorage.setItem(
         SS_KEY,
-        JSON.stringify({ search, track, stage, grade, city, docs, meeting, rsvp, outcome, recruiter, showArchived, sortKey, sortDir, pageSize }),
+        JSON.stringify({
+          search,
+          track,
+          stage,
+          grade,
+          city,
+          docs,
+          meeting,
+          rsvp,
+          outcome,
+          recruiter,
+          showArchived,
+          sortKey,
+          sortDir,
+          pageSize,
+        }),
       );
     } catch {
       /* ignore */
@@ -137,7 +169,10 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
     const m = new Map<string, { done: number; total: number }>();
     for (const f of source) {
       const req = getRequiredDocuments(f);
-      m.set(f.id, { done: req.filter((d) => f.documents[d.key]).length, total: req.length });
+      m.set(f.id, {
+        done: req.filter((d) => f.documents[d.key]).length,
+        total: req.length,
+      });
     }
     return m;
   }, [source]);
@@ -310,8 +345,29 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
             <SearchBar value={search} onChange={setSearch} trackFilter={track} onTrackFilterChange={setTrack} />
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex rounded-lg border bg-muted/40 p-0.5" role="group" aria-label="סוג תצוגה">
+              <Button
+                size="sm"
+                variant={viewMode === "table" ? "default" : "ghost"}
+                className="h-8 gap-1.5"
+                onClick={() => chooseView("table")}
+                aria-pressed={viewMode === "table"}
+              >
+                <ListIcon size={15} /> רשימה
+              </Button>
+              <Button
+                size="sm"
+                variant={viewMode === "gallery" ? "default" : "ghost"}
+                className="h-8 gap-1.5"
+                onClick={() => chooseView("gallery")}
+                aria-pressed={viewMode === "gallery"}
+              >
+                <LayoutGrid size={15} /> תמונות
+              </Button>
+            </div>
             <Button variant={filtersOpen || activeFilters ? "secondary" : "outline"} onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen}>
-              <Filter size={15} /> סינון{activeFilters > 0 && <span className="rounded-full bg-primary text-primary-foreground text-[11px] px-1.5">{activeFilters}</span>}
+              <Filter size={15} /> סינון
+              {activeFilters > 0 && <span className="rounded-full bg-primary text-primary-foreground text-[11px] px-1.5">{activeFilters}</span>}
             </Button>
             {activeFilters > 0 && (
               <Button variant="ghost" size="sm" onClick={clearFilters}>
@@ -437,168 +493,240 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
       )}
 
       <div className="card-elev overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 border-b">
-              <tr>
-                <th className="w-10 px-3">
-                  <Checkbox
-                    aria-label="בחר את כל העמוד"
-                    checked={allOnPageSelected}
-                    onCheckedChange={(c) =>
-                      setSelected((prev) => {
-                        const next = new Set(prev);
-                        for (const f of pageRows) {
-                          if (c) next.add(f.id);
-                          else next.delete(f.id);
-                        }
-                        return next;
-                      })
-                    }
+        {viewMode === "gallery" ? (
+          <div className="p-3 sm:p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3" data-testid="students-gallery">
+            {pageRows.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => onOpenFamily(f.id)}
+                className={cn(
+                  "group text-right rounded-xl border bg-card overflow-hidden hover:shadow-md hover:border-primary/40 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  selected.has(f.id) && "ring-2 ring-primary",
+                )}
+              >
+                <div className="relative aspect-[4/5] bg-muted">
+                  <StudentAvatar
+                    photoUrl={f.photoUrl}
+                    photoPath={f.photoPath}
+                    name={f.studentName}
+                    iconSize={40}
+                    className="size-full rounded-none bg-muted text-muted-foreground"
                   />
-                </th>
-                <SortHead k="name">שם</SortHead>
-                <SortHead k="grade">כיתה</SortHead>
-                <SortHead k="track">מסלול</SortHead>
-                <SortHead k="stage">סטטוס</SortHead>
-                <SortHead k="city" className="hidden lg:table-cell">
-                  עיר
-                </SortHead>
-                <th className="text-right font-semibold text-muted-foreground px-3 py-2.5 hidden xl:table-cell">טלפון</th>
-                <SortHead k="meeting">פגישה</SortHead>
-                <SortHead k="docs">מסמכים</SortHead>
-                <th className="text-right font-semibold text-muted-foreground px-3 py-2.5 hidden md:table-cell">תחנות</th>
-                <SortHead k="updated" className="hidden lg:table-cell">
-                  עודכן
-                </SortHead>
-              </tr>
-            </thead>
-            <tbody>
-              {pageRows.map((f) => {
-                const a = getAppointment(f.id);
-                const ds = docStats.get(f.id)!;
-                const complete = ds.done >= ds.total;
-                const st = stationsDoneCount(f);
-                return (
-                  <tr
-                    key={f.id}
-                    className={cn("border-b last:border-0 hover:bg-muted/40 cursor-pointer transition-colors", selected.has(f.id) && "bg-primary-soft/60")}
-                    onClick={() => onOpenFamily(f.id)}
-                  >
-                    <td className="px-3" onClick={(e) => e.stopPropagation()}>
-                      <Checkbox
-                        aria-label={`בחר ${f.studentName}`}
-                        checked={selected.has(f.id)}
-                        onCheckedChange={(c) =>
-                          setSelected((prev) => {
-                            const next = new Set(prev);
+                  {f.registrationTrack && (
+                    <span
+                      className={cn(
+                        "absolute top-2 right-2 text-[10px] font-bold px-1.5 py-0.5 rounded-md border shadow-sm",
+                        REGISTRATION_TRACK_BADGE[f.registrationTrack],
+                      )}
+                    >
+                      {REGISTRATION_TRACK_LABELS[f.registrationTrack]}
+                    </span>
+                  )}
+                </div>
+                <div className="p-2.5">
+                  <div className="font-semibold text-sm truncate group-hover:text-primary">{f.studentName}</div>
+                  <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                    <span className={cn("size-2 rounded-full shrink-0", STAGE_DOT[f.stage])} />
+                    <span className="truncate">
+                      {GRADE_LABEL[f.grade]} · {STAGE_LABELS[f.stage]}
+                    </span>
+                  </div>
+                  {f.city && <div className="text-[11px] text-muted-foreground truncate">{f.city}</div>}
+                </div>
+              </button>
+            ))}
+            {pageRows.length === 0 && <div className="col-span-full text-center py-16 text-muted-foreground">לא נמצאו תלמידים התואמים לסינון</div>}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 border-b">
+                <tr>
+                  <th className="w-10 px-3">
+                    <Checkbox
+                      aria-label="בחר את כל העמוד"
+                      checked={allOnPageSelected}
+                      onCheckedChange={(c) =>
+                        setSelected((prev) => {
+                          const next = new Set(prev);
+                          for (const f of pageRows) {
                             if (c) next.add(f.id);
                             else next.delete(f.id);
-                            return next;
-                          })
-                        }
-                      />
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-2.5">
-                        <StudentAvatar photoUrl={f.photoUrl} photoPath={f.photoPath} name={f.studentName} iconSize={18} className="size-9 rounded-full bg-muted border text-muted-foreground" />
-                        <div className="min-w-0">
-                          <div className="font-semibold">{f.studentName}</div>
-                          <div className="text-xs text-muted-foreground truncate max-w-[200px]">{f.parentNames}</div>
+                          }
+                          return next;
+                        })
+                      }
+                    />
+                  </th>
+                  <SortHead k="name">שם</SortHead>
+                  <SortHead k="grade">כיתה</SortHead>
+                  <SortHead k="track">מסלול</SortHead>
+                  <SortHead k="stage">סטטוס</SortHead>
+                  <SortHead k="city" className="hidden lg:table-cell">
+                    עיר
+                  </SortHead>
+                  <th className="text-right font-semibold text-muted-foreground px-3 py-2.5 hidden xl:table-cell">טלפון</th>
+                  <SortHead k="meeting">פגישה</SortHead>
+                  <SortHead k="docs">מסמכים</SortHead>
+                  <th className="text-right font-semibold text-muted-foreground px-3 py-2.5 hidden md:table-cell">תחנות</th>
+                  <SortHead k="updated" className="hidden lg:table-cell">
+                    עודכן
+                  </SortHead>
+                </tr>
+              </thead>
+              <tbody>
+                {pageRows.map((f) => {
+                  const a = getAppointment(f.id);
+                  const ds = docStats.get(f.id)!;
+                  const complete = ds.done >= ds.total;
+                  const st = stationsDoneCount(f);
+                  return (
+                    <tr
+                      key={f.id}
+                      className={cn("border-b last:border-0 hover:bg-muted/40 cursor-pointer transition-colors", selected.has(f.id) && "bg-primary-soft/60")}
+                      onClick={() => onOpenFamily(f.id)}
+                    >
+                      <td className="px-3" onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          aria-label={`בחר ${f.studentName}`}
+                          checked={selected.has(f.id)}
+                          onCheckedChange={(c) =>
+                            setSelected((prev) => {
+                              const next = new Set(prev);
+                              if (c) next.add(f.id);
+                              else next.delete(f.id);
+                              return next;
+                            })
+                          }
+                        />
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2.5">
+                          <StudentAvatar
+                            photoUrl={f.photoUrl}
+                            photoPath={f.photoPath}
+                            name={f.studentName}
+                            iconSize={18}
+                            className="size-9 rounded-full bg-muted border text-muted-foreground"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-semibold">{f.studentName}</div>
+                            <div className="text-xs text-muted-foreground truncate max-w-[200px]">{f.parentNames}</div>
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-3 whitespace-nowrap">{GRADE_LABEL[f.grade]}</td>
-                    <td className="px-3">
-                      {f.registrationTrack && (
-                        <span className={cn("text-[11px] font-bold px-2 py-0.5 rounded-md border whitespace-nowrap", REGISTRATION_TRACK_BADGE[f.registrationTrack])}>
-                          {REGISTRATION_TRACK_LABELS[f.registrationTrack]}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                      {can.status && !showArchived ? (
-                        <Select
-                          value={f.stage}
-                          onValueChange={async (v) => {
-                            await bulkUpdateStage([f.id], v as Stage);
-                            toast.success(`${f.studentName}: ${STAGE_LABELS[v as Stage]}`);
-                          }}
-                        >
-                          <SelectTrigger className="h-7 w-auto gap-1.5 border-transparent bg-transparent px-1.5 hover:border-border" aria-label={`סטטוס של ${f.studentName}`}>
-                            <span className={cn("size-2 rounded-full", STAGE_DOT[f.stage])} />
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {STAGES.map((s2) => (
-                              <SelectItem key={s2} value={s2}>
-                                {STAGE_LABELS[s2]}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className={cn("size-2 rounded-full", STAGE_DOT[f.stage])} />
-                          {STAGE_LABELS[f.stage]}
-                        </span>
-                      )}
-                      {f.outcome && f.outcome !== "in_process" && (
-                        <span className={cn("ms-1 text-[10px] font-bold px-1.5 py-0.5 rounded", OUTCOME_BADGE[f.outcome])}>{OUTCOME_LABELS[f.outcome]}</span>
-                      )}
-                    </td>
-                    <td className="px-3 hidden lg:table-cell">{f.city}</td>
-                    <td className="px-3 hidden xl:table-cell whitespace-nowrap" dir="ltr">
-                      {formatPhone(f.phone)}
-                    </td>
-                    <td className="px-3 whitespace-nowrap">
-                      {a ? (
-                        <span className="inline-flex items-center gap-1">
-                          {new Date(a.date).toLocaleDateString("he-IL", { day: "2-digit", month: "2-digit" })}{" "}
-                          <span className="text-muted-foreground">{new Date(a.date).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" })}</span>
-                          {f.rsvpStatus === "confirmed" && <CheckCircle2 size={14} className="text-success" aria-label="אישר הגעה" />}
-                          {f.rsvpStatus === "reschedule_requested" && <AlertTriangle size={14} className="text-destructive" aria-label="ביקש מועד חדש" />}
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </td>
-                    <td className="px-3 whitespace-nowrap">
-                      <span
-                        className={cn(
-                          "text-xs font-semibold px-2 py-0.5 rounded-md",
-                          complete ? "bg-success-soft text-success" : "bg-warning-soft text-warning-foreground",
+                      </td>
+                      <td className="px-3 whitespace-nowrap">{GRADE_LABEL[f.grade]}</td>
+                      <td className="px-3">
+                        {f.registrationTrack && (
+                          <span
+                            className={cn(
+                              "text-[11px] font-bold px-2 py-0.5 rounded-md border whitespace-nowrap",
+                              REGISTRATION_TRACK_BADGE[f.registrationTrack],
+                            )}
+                          >
+                            {REGISTRATION_TRACK_LABELS[f.registrationTrack]}
+                          </span>
                         )}
-                      >
-                        {ds.done}/{ds.total}
-                      </span>
-                    </td>
-                    <td className="px-3 hidden md:table-cell text-xs text-muted-foreground">
-                      {st}/{STATION_ORDER.length}
-                    </td>
-                    <td className="px-3 hidden lg:table-cell text-xs text-muted-foreground whitespace-nowrap">
-                      {new Date(f.updatedAt ?? f.createdAt).toLocaleDateString("he-IL", { day: "2-digit", month: "2-digit" })}
+                      </td>
+                      <td className="px-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        {can.status && !showArchived ? (
+                          <Select
+                            value={f.stage}
+                            onValueChange={async (v) => {
+                              await bulkUpdateStage([f.id], v as Stage);
+                              toast.success(`${f.studentName}: ${STAGE_LABELS[v as Stage]}`);
+                            }}
+                          >
+                            <SelectTrigger
+                              className="h-7 w-auto gap-1.5 border-transparent bg-transparent px-1.5 hover:border-border"
+                              aria-label={`סטטוס של ${f.studentName}`}
+                            >
+                              <span className={cn("size-2 rounded-full", STAGE_DOT[f.stage])} />
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {STAGES.map((s2) => (
+                                <SelectItem key={s2} value={s2}>
+                                  {STAGE_LABELS[s2]}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className={cn("size-2 rounded-full", STAGE_DOT[f.stage])} />
+                            {STAGE_LABELS[f.stage]}
+                          </span>
+                        )}
+                        {f.outcome && f.outcome !== "in_process" && (
+                          <span className={cn("ms-1 text-[10px] font-bold px-1.5 py-0.5 rounded", OUTCOME_BADGE[f.outcome])}>{OUTCOME_LABELS[f.outcome]}</span>
+                        )}
+                      </td>
+                      <td className="px-3 hidden lg:table-cell">{f.city}</td>
+                      <td className="px-3 hidden xl:table-cell whitespace-nowrap" dir="ltr">
+                        {formatPhone(f.phone)}
+                      </td>
+                      <td className="px-3 whitespace-nowrap">
+                        {a ? (
+                          <span className="inline-flex items-center gap-1">
+                            {new Date(a.date).toLocaleDateString("he-IL", {
+                              day: "2-digit",
+                              month: "2-digit",
+                            })}{" "}
+                            <span className="text-muted-foreground">
+                              {new Date(a.date).toLocaleTimeString("he-IL", {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </span>
+                            {f.rsvpStatus === "confirmed" && <CheckCircle2 size={14} className="text-success" aria-label="אישר הגעה" />}
+                            {f.rsvpStatus === "reschedule_requested" && <AlertTriangle size={14} className="text-destructive" aria-label="ביקש מועד חדש" />}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 whitespace-nowrap">
+                        <span
+                          className={cn(
+                            "text-xs font-semibold px-2 py-0.5 rounded-md",
+                            complete ? "bg-success-soft text-success" : "bg-warning-soft text-warning-foreground",
+                          )}
+                        >
+                          {ds.done}/{ds.total}
+                        </span>
+                      </td>
+                      <td className="px-3 hidden md:table-cell text-xs text-muted-foreground">
+                        {st}/{STATION_ORDER.length}
+                      </td>
+                      <td className="px-3 hidden lg:table-cell text-xs text-muted-foreground whitespace-nowrap">
+                        {new Date(f.updatedAt ?? f.createdAt).toLocaleDateString("he-IL", {
+                          day: "2-digit",
+                          month: "2-digit",
+                        })}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {pageRows.length === 0 && (
+                  <tr>
+                    <td colSpan={11} className="text-center py-16 text-muted-foreground">
+                      לא נמצאו תלמידים התואמים לסינון
+                      {activeFilters > 0 && (
+                        <div>
+                          <Button variant="link" onClick={clearFilters}>
+                            נקה סינונים
+                          </Button>
+                        </div>
+                      )}
                     </td>
                   </tr>
-                );
-              })}
-              {pageRows.length === 0 && (
-                <tr>
-                  <td colSpan={11} className="text-center py-16 text-muted-foreground">
-                    לא נמצאו תלמידים התואמים לסינון
-                    {activeFilters > 0 && (
-                      <div>
-                        <Button variant="link" onClick={clearFilters}>
-                          נקה סינונים
-                        </Button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 p-3 border-t bg-muted/20 text-sm">
           <div className="flex items-center gap-2">
@@ -623,14 +751,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
             <span>
               עמוד {page + 1} מתוך {pages}
             </span>
-            <Button
-              size="icon"
-              variant="outline"
-              className="size-8"
-              disabled={page >= pages - 1}
-              onClick={() => setPage((p) => p + 1)}
-              aria-label="עמוד הבא"
-            >
+            <Button size="icon" variant="outline" className="size-8" disabled={page >= pages - 1} onClick={() => setPage((p) => p + 1)} aria-label="עמוד הבא">
               <ChevronLeft size={16} />
             </Button>
           </div>
@@ -650,17 +771,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
   );
 };
 
-const FilterSelect = ({
-  value,
-  onChange,
-  label,
-  options,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  label: string;
-  options: [string, string][];
-}) => (
+const FilterSelect = ({ value, onChange, label, options }: { value: string; onChange: (v: string) => void; label: string; options: [string, string][] }) => (
   <Select value={value} onValueChange={onChange}>
     <SelectTrigger className={cn("h-9 w-auto min-w-[120px] gap-2 bg-card", value !== "all" && "border-primary text-primary font-semibold")}>
       <SelectValue placeholder={label} />

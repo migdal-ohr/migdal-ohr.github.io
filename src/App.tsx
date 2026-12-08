@@ -1,3 +1,4 @@
+import { ThemeProvider } from "next-themes";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -17,26 +18,35 @@ import { SessionProvider } from "./lib/session";
 const queryClient = new QueryClient();
 
 const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "") || undefined}>
-        <Routes>
-          <Route path="/auth" element={<Auth />} />
-          <Route path="/reset-password" element={<ResetPassword />} />
-          <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
-          <Route path="/confirm-attendance" element={<ConfirmAttendance />} />
-          <Route path="/rsvp" element={<Rsvp />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/" element={<SessionProvider><RequireAuth><Index /></RequireAuth></SessionProvider>} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-
-      </BrowserRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
+  <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} storageKey="migdal-theme">
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "") || undefined}>
+          <Routes>
+            <Route path="/auth" element={<Auth />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
+            <Route path="/confirm-attendance" element={<ConfirmAttendance />} />
+            <Route path="/rsvp" element={<Rsvp />} />
+            <Route path="/register" element={<Register />} />
+            <Route
+              path="/"
+              element={
+                <SessionProvider>
+                  <RequireAuth>
+                    <Index />
+                  </RequireAuth>
+                </SessionProvider>
+              }
+            />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </BrowserRouter>
+      </TooltipProvider>
+    </QueryClientProvider>
+  </ThemeProvider>
 );
-
 
 export default App;
