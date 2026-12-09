@@ -322,7 +322,7 @@ export const StudentFile = ({ familyId, onBack }: { familyId: string; onBack: ()
               <Field label="תאריך יציאה" value={fmtDate(f.endDate)} />
               <Field label="הרישום בוצע ע״י פעיל" value={recruiters.find((r) => r.id === f.recruiterId)?.name} />
               <Field label="קייטנה" value={f.campStatus && CAMP_LABELS[f.campStatus]} />
-              <Field label="מקור" value={f.source === "web_form" ? "טופס הרשמה באתר" : f.source ? f.source : "הוזן במשרד"} />
+              <Field label="מקור" value={f.source === "web_form" ? "טופס הרשמה באתר" : f.source === "sibling_invite" ? "קישור אישי למשפחה (אחים בדרך)" : f.source ? f.source : "הוזן במשרד"} />
               <Field label="נכנס למערכת" value={fmtDate(f.createdAt)} />
             </Grid>
           </>

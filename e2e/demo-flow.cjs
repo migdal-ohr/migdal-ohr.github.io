@@ -47,7 +47,7 @@ const ok = (name, cond, extra = '') => { results.push(`${cond ? 'PASS' : 'FAIL'}
   await page.getByRole('button', { name: 'ניקוי' }).click();
 
   // open a student from the table
-  await page.locator('tbody tr').first().click();
+  await page.locator('tbody tr td:nth-child(2)').first().click();
   await page.getByText('פרטי קשר').waitFor();
   await page.screenshot({ path: `${SHOTS}/04-profile.png` });
   const studentName = (await page.locator('[role=dialog] h2').first().innerText()).trim();

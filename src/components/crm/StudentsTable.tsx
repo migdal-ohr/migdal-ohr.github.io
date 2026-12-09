@@ -57,6 +57,7 @@ import {
 import { FormsDialog } from "@/components/crm/forms/FormsDialog";
 import { StudentAvatar } from "@/components/crm/StudentAvatar";
 import { useFamilySizes } from "@/lib/family";
+import { useRisk, RISK_LABEL, RISK_TONE, type Risk } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 import { formatPhone } from "@/lib/whatsapp";
 import { exportFamiliesToExcel } from "@/lib/excel";
@@ -106,6 +107,8 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
   const [outcome, setOutcome] = useState<string>(saved.outcome ?? "all");
   const [recruiter, setRecruiter] = useState<string>(saved.recruiter ?? "all");
   const [sib, setSib] = useState<string>(saved.sib ?? "all");
+  const [risk, setRisk] = useState<string>(saved.risk ?? "all");
+  const riskMap = useRisk();
   const familySizes = useFamilySizes();
   const siblingsOf = useCallback((f: Family) => (f.familyGroup ? Math.max(0, (familySizes.get(f.familyGroup) ?? 1) - 1) : 0), [familySizes]);
   const { recruiters } = useRecruiters();
@@ -151,6 +154,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
           outcome,
           recruiter,
           sib,
+          risk,
           showArchived,
           sortKey,
           sortDir,
@@ -160,7 +164,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
     } catch {
       /* ignore */
     }
-  }, [search, track, stage, grade, city, docs, meeting, rsvp, outcome, recruiter, sib, showArchived, sortKey, sortDir, pageSize]);
+  }, [search, track, stage, grade, city, docs, meeting, rsvp, outcome, recruiter, sib, risk, showArchived, sortKey, sortDir, pageSize]);
 
   const source = showArchived ? archivedFamilies : families;
 
@@ -195,6 +199,11 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
       if (recruiter !== "all" && (recruiter === "none" ? !!f.recruiterId : f.recruiterId !== recruiter)) return false;
       if (sib === "yes" && !siblingsOf(f)) return false;
       if (sib === "no" && siblingsOf(f)) return false;
+      if (risk !== "all") {
+        const lv = riskMap.get(f.id)?.level;
+        if (risk === "high" && lv !== "high") return false;
+        if (risk === "medium" && lv !== "high" && lv !== "medium") return false;
+      }
       const ds = docStats.get(f.id)!;
       if (docs === "missing" && ds.done >= ds.total) return false;
       if (docs === "complete" && ds.done < ds.total) return false;
@@ -209,7 +218,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
       }
       return true;
     });
-  }, [source, search, track, stage, grade, city, rsvp, outcome, recruiter, sib, siblingsOf, docs, meeting, docStats, getAppointment]);
+  }, [source, search, track, stage, grade, city, rsvp, outcome, recruiter, sib, siblingsOf, risk, riskMap, docs, meeting, docStats, getAppointment]);
 
   const sorted = useMemo(() => {
     const dir = sortDir === "asc" ? 1 : -1;
@@ -271,7 +280,8 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
     (docs !== "all" ? 1 : 0) +
     (meeting !== "all" ? 1 : 0) +
     (rsvp !== "all" ? 1 : 0) +
-    (sib !== "all" ? 1 : 0);
+    (sib !== "all" ? 1 : 0) +
+    (risk !== "all" ? 1 : 0);
 
   const clearFilters = () => {
     setSearch("");
@@ -283,6 +293,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
     setMeeting("all");
     setRsvp("all");
     setSib("all");
+    setRisk("all");
   };
 
   const toggleSort = (k: SortKey) => {
@@ -404,6 +415,15 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
             options={[
               ["yes", "יש אח אצלנו"],
               ["no", "בלי אחים אצלנו"],
+            ]}
+          />
+          <FilterSelect
+            value={risk}
+            onChange={setRisk}
+            label="סיכון נשירה"
+            options={[
+              ["high", "סיכון גבוה"],
+              ["medium", "סיכון בינוני ומעלה"],
             ]}
           />
           <FilterSelect value={city} onChange={setCity} label="עיר" options={cities.map(([c, n]) => [c, `${c} (${n})`])} />
@@ -546,6 +566,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
                   <div className="font-semibold text-sm truncate group-hover:text-primary flex items-center gap-1">
                     <span className="truncate">{f.studentName}</span>
                     {siblingsOf(f) > 0 && <SiblingBadge n={siblingsOf(f)} />}
+                    <RiskBadge r={riskMap.get(f.id)} />
                   </div>
                   <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
                     <span className={cn("size-2 rounded-full shrink-0", STAGE_DOT[f.stage])} />
@@ -632,7 +653,10 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
                             className="size-9 rounded-full bg-muted border text-muted-foreground"
                           />
                           <div className="min-w-0">
-                            <div className="font-semibold whitespace-nowrap">{f.studentName}</div>
+                            <div className="font-semibold whitespace-nowrap flex items-center gap-1.5">
+                              {f.studentName}
+                              <RiskBadge r={riskMap.get(f.id)} />
+                            </div>
                             <div className="text-xs text-muted-foreground flex items-center gap-1.5 max-w-[240px]">
                               {siblingsOf(f) > 0 && <SiblingBadge n={siblingsOf(f)} />}
                               <span className="truncate">{f.parentNames}</span>
@@ -810,6 +834,18 @@ const FilterSelect = ({ value, onChange, label, options }: { value: string; onCh
     </SelectContent>
   </Select>
 );
+
+/** Dropout risk — shown only for medium/high, with the reasons on hover. */
+const RiskBadge = ({ r }: { r?: Risk }) =>
+  r && r.level !== "low" ? (
+    <span
+      className={cn("inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap shrink-0", RISK_TONE[r.level])}
+      title={`${RISK_LABEL[r.level]}: ${r.reasons.join(" · ")}`}
+      data-testid="risk-badge"
+    >
+      {r.level === "high" ? "בסיכון" : "לשים לב"}
+    </span>
+  ) : null;
 
 /** "יש אח אצלנו" — how many brothers/sisters of this student are (or were) with us, in any year. */
 const SiblingBadge = ({ n }: { n: number }) => (

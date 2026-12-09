@@ -48,6 +48,7 @@ const RequestsView = lazy(() =>
     default: m.RequestsView,
   })),
 );
+const SiblingsCampaign = lazy(() => import("@/components/crm/SiblingsCampaign").then((m) => ({ default: m.SiblingsCampaign })));
 const StatsView = lazy(() => import("@/components/crm/StatsView").then((m) => ({ default: m.StatsView })));
 import { FamilyProfile } from "@/components/crm/FamilyProfile";
 import { StudentForm } from "@/components/crm/StudentForm";
@@ -59,7 +60,7 @@ import { RsvpToastListener } from "@/components/crm/RsvpToastListener";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 
-const VIEWS: View[] = ["dashboard", "students", "kanban", "calendar", "persuasion", "potentials", "stats", "archive", "principal", "requests", "admin"];
+const VIEWS: View[] = ["dashboard", "students", "kanban", "calendar", "persuasion", "siblings", "potentials", "stats", "archive", "principal", "requests", "admin"];
 
 /** Keep the current screen in the URL hash so refresh / back button work. */
 const viewFromHash = (): View => {
@@ -144,6 +145,15 @@ const Shell = () => {
     setPrefill(null);
     setFormOpen(true);
   }, [can.add]);
+  const openCreateWith = useCallback(
+    (p: Partial<Family>) => {
+      if (!can.add) return;
+      setEditId(null);
+      setPrefill(p);
+      setFormOpen(true);
+    },
+    [can.add],
+  );
   const openEdit = (id: string) => {
     if (!can.edit) return;
     setPrefill(null);
@@ -245,6 +255,7 @@ const Shell = () => {
                   {shownView === "kanban" && <KanbanBoard onOpenFamily={openFamily} onAddStudent={openCreate} />}
                   {shownView === "calendar" && <CalendarView onOpenFamily={openFamily} />}
                   {shownView === "persuasion" && <PersuasionView onOpenFamily={openFamily} />}
+                  {shownView === "siblings" && <SiblingsCampaign onOpenFamily={openFamily} onAddSibling={openCreateWith} />}
                   {shownView === "potentials" && <PotentialsView onOpenFamily={openFamily} />}
                   {shownView === "stats" && <StatsView onOpenFamily={openFamily} />}
                   {shownView === "archive" && <ArchiveView onOpenFamily={openFamily} />}

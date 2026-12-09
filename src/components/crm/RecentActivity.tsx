@@ -47,6 +47,7 @@ const iconFor = (type: string) => {
     case "document_uploaded":
       return { Icon: Paperclip, cls: "bg-success-soft text-success" };
     case "whatsapp_round":
+    case "sibling_campaign":
       return { Icon: Send, cls: "bg-success-soft text-success" };
     case "forms_printed":
       return { Icon: Printer, cls: "bg-primary-soft text-primary" };

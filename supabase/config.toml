@@ -2,3 +2,6 @@ project_id = "xojlwnrovseczhgzahgb"
 
 [functions.confirm-attendance]
 verify_jwt = false
+
+[functions.public-slip]
+verify_jwt = false

@@ -17,6 +17,7 @@ import {
   WifiOff,
   Inbox,
   Gavel,
+  Heart,
 } from "lucide-react";
 import { usePrincipalBadge } from "@/components/crm/principal/Principal";
 import { useOpenRequestsCount } from "@/lib/requests";
@@ -30,7 +31,7 @@ import { useCrm } from "@/store/crmStore";
 import { api } from "@/lib/api";
 import { hebrewYear, isSameDay } from "@/lib/dates";
 
-export type View = "dashboard" | "students" | "kanban" | "calendar" | "potentials" | "persuasion" | "stats" | "archive" | "principal" | "requests" | "admin";
+export type View = "dashboard" | "students" | "kanban" | "calendar" | "potentials" | "persuasion" | "siblings" | "stats" | "archive" | "principal" | "requests" | "admin";
 
 interface Props {
   view: View;
@@ -45,6 +46,7 @@ const items: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "kanban", label: "סטטוס תלמידים", icon: Kanban },
   { id: "calendar", label: "לוח שנה", icon: CalendarDays },
   { id: "persuasion", label: "תלמידים לשכנוע", icon: HeartHandshake },
+  { id: "siblings", label: "אחים בדרך", icon: Heart },
   { id: "potentials", label: "סריקת ספח", icon: ScanLine },
   { id: "stats", label: "סטטיסטיקות", icon: BarChart3 },
   { id: "archive", label: "ארכיון", icon: Archive },

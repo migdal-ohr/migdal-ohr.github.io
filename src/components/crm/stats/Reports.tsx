@@ -17,6 +17,7 @@ import {
   MapPin as MapIcon,
   Table2 as TableIcon,
   Users as UsersIcon,
+  TrendingUp as ForecastIcon,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { isDemoMode } from "@/lib/api";
@@ -390,6 +391,8 @@ export const MultiYearReports = () => {
   const order = useMemo(() => new Map(years.map((y, i) => [y.id, i])), [years]);
   const data = useMemo(() => (rows ? applyFilters(rows, f, order) : null), [rows, f, order]);
   const wrap = (render: (d: Row[]) => ReactNode) => () => (data ? render(data) : <Loading error={error} />);
+  // the forecast needs every year (history), so it ignores the year range
+  const allYears = useMemo(() => (rows ? applyFilters(rows, { ...f, from: "", to: "" }, order) : null), [rows, f, order]);
   const opened = () => setAnyOpen(true);
 
   if (isDemoMode()) return <p className="text-sm text-muted-foreground">הדוחות הרב-שנתיים זמינים במערכת האמיתית בלבד.</p>;
@@ -397,6 +400,15 @@ export const MultiYearReports = () => {
   return (
     <div className="space-y-3">
       {anyOpen && <FilterBar f={f} set={setF} rows={rows} />}
+      <ReportSection
+        icon={ForecastIcon}
+        title="תחזית רישום לשנה הנוכחית"
+        hint="כמה צפויים להירשם ולהתקבל עד סוף השנה — לפי הקצב של השנים הקודמות"
+        testId="report-forecast"
+        onOpen={opened}
+      >
+        {() => (allYears ? <ForecastReport rows={allYears} /> : <Loading error={error} />)}
+      </ReportSection>
       <ReportSection
         icon={LineIcon}
         title="השוואה בין שנים"
@@ -1113,6 +1125,158 @@ const FamiliesReport = ({ rows }: { rows: Row[] }) => {
       >
         <SimpleTable head={["משפחה", "ילדים"]} rows={calc.top.map((t) => [names.get(t.g) ?? "…", t.n])} />
       </Box>
+    </>
+  );
+};
+
+/* G. Forecast — where this registration year is heading, from the pace of past years */
+const CLOSED_NO = new Set(["rejected", "not_suitable"]);
+const DAY = 86_400_000;
+const MONTHS_BEFORE = 9;
+const MONTHS_AFTER = 12;
+
+
+export const ForecastReport = ({ rows }: { rows: Row[] }) => {
+  const years = useYearsAsc();
+  const cur = years.find((y) => y.is_current);
+  const calc = useMemo(() => {
+    if (!cur?.starts_on) return null;
+    const start = (id: string) => new Date(years.find((y) => y.id === id)!.starts_on!).getTime();
+    const offsetToday = (Date.now() - start(cur.id)) / DAY;
+    const byYear = new Map<string, Row[]>();
+    for (const r0 of rows) {
+      if (!r0.year) continue;
+      const r = r0.track ? r0 : { ...r0, track: null };
+      byYear.set(r.year!, [...(byYear.get(r.year!) ?? []), r]);
+    }
+
+    // last 6 full years with registration dates
+    const ci = years.findIndex((y) => y.id === cur.id);
+    const hist = years
+      .slice(Math.max(0, ci - 6), ci)
+      .map((y) => {
+        const rs = byYear.get(y.id) ?? [];
+        const dated = rs.filter((r) => r.reg).map((r) => (new Date(r.reg!).getTime() - start(y.id)) / DAY);
+        return { y, rs, dated };
+      })
+      .filter((h) => h.dated.length >= 30 && h.dated.length >= h.rs.length * 0.8);
+    if (!hist.length) return null;
+
+    const share = (h: (typeof hist)[number], d: number) => h.dated.filter((x) => x <= d).length / h.dated.length;
+    const paces = hist.map((h) => Math.min(1, Math.max(0.15, share(h, offsetToday)))).sort((a, b) => a - b);
+    const mid = paces[Math.floor(paces.length / 2)];
+    const now = byYear.get(cur.id) ?? [];
+    const total = { mid: now.length / mid, low: now.length / paces[paces.length - 1], high: now.length / paces[0] };
+
+    // acceptance rate of new registrants, per institution, in those years
+    const histRows = hist.flatMap((h) => h.rs);
+    const accRate = (track: string | null) => {
+      const rs = track === null ? histRows : histRows.filter((r) => r.track === track);
+      return rs.length >= 20 ? rs.filter(isAccepted).length / rs.length : histRows.filter(isAccepted).length / Math.max(1, histRows.length);
+    };
+    const prev = hist[hist.length - 1];
+    const tracks = [...new Set([...now.map((r) => r.track), ...prev.rs.map((r) => r.track)])];
+    const accAll = accRate(null);
+    const perTrack = tracks
+      .map((t) => {
+        const rs = now.filter((r) => r.track === t);
+        const expTotal = rs.length / mid;
+        const expNew = Math.max(0, expTotal - rs.length);
+        const acceptedNow = rs.filter(isAccepted).length;
+        const closed = rs.filter((r) => !isAccepted(r) && (CLOSED_NO.has(r.outcome ?? "") || r.archived)).length;
+        // the undecided (now + still to come) are accepted at the rate of past years
+        const expAccepted = acceptedNow + Math.max(0, expTotal - acceptedNow - closed) * accRate(t);
+        const p = prev.rs.filter((r) => r.track === t);
+        return { t, now: rs.length, expTotal, acceptedNow, expAccepted, prevTotal: p.length, prevAccepted: p.filter(isAccepted).length };
+      })
+      .filter((x) => x.now || x.prevTotal)
+      .sort((a, b) => b.expTotal - a.expTotal);
+    const expAccepted = perTrack.reduce((s, x) => s + x.expAccepted, 0);
+
+    // cumulative registrations by month from the start of the school year
+    const months = Array.from({ length: MONTHS_BEFORE + MONTHS_AFTER + 1 }, (_, i) => i - MONTHS_BEFORE);
+    const nowDated = now.filter((r) => r.reg).map((r) => (new Date(r.reg!).getTime() - start(cur.id)) / DAY);
+    const prevDated = prev.dated;
+    const chart = months.map((m) => {
+      const d = (m + 1) * 30.44;
+      const avgShare = hist.reduce((s, h) => s + share(h, d), 0) / hist.length;
+      const label = new Date(start(cur.id) + m * 30.44 * DAY).toLocaleDateString("he-IL", { month: "short", year: "2-digit" });
+      return {
+        label,
+        השנה: d - 30.44 <= offsetToday ? nowDated.filter((x) => x <= Math.min(d, offsetToday)).length : null,
+        [`${prev.y.name}`]: prevDated.filter((x) => x <= d).length,
+        צפי: Math.round(avgShare * total.mid),
+      };
+    });
+
+    return { offsetToday, mid, paces, hist, now, total, perTrack, expAccepted, prev, chart, acceptedNow: now.filter(isAccepted).length, accAll };
+  }, [rows, years, cur]);
+
+  if (!cur) return <p className="text-sm text-muted-foreground">לא הוגדרה שנה נוכחית.</p>;
+  if (!calc) return <p className="text-sm text-muted-foreground">אין מספיק נתונים משנים קודמות (עם תאריכי רישום) כדי לחזות.</p>;
+  const r = (x: number) => Math.round(x).toLocaleString("he-IL");
+  const done = calc.mid >= 0.97;
+
+  return (
+    <>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3" data-testid="forecast-kpis">
+        <Big label={`נרשמו עד היום — ${cur.name}`} value={r(calc.now.length)} sub={`בדרך כלל עד היום נרשמים ${Math.round(calc.mid * 100)}% מהשנה`} />
+        <Big
+          label="צפי נרשמים לסוף השנה"
+          value={r(calc.total.mid)}
+          sub={done ? "הרישום כמעט הסתיים" : `טווח סביר: ${r(calc.total.low)}–${r(calc.total.high)}`}
+          tone="text-primary"
+        />
+        <Big label="צפי שיתקבלו" value={r(calc.expAccepted)} sub={`עד היום: ${r(calc.acceptedNow)}`} tone="text-success" />
+        <Big
+          label={`בשנה שעברה (${calc.prev.y.name})`}
+          value={r(calc.prev.rs.length)}
+          sub={`${r(calc.prev.rs.filter(isAccepted).length)} התקבלו`}
+        />
+      </div>
+
+      <Box title="קצב הרישום — השנה מול שנה שעברה והצפי">
+        <ChartBox height={280}>
+          <LineChart data={calc.chart}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+            <XAxis dataKey="label" reversed tick={{ fontSize: 10 }} interval={1} />
+            <YAxis orientation="right" allowDecimals={false} width={40} />
+            <Tooltip contentStyle={tooltipStyle} />
+            <Legend />
+            <Line isAnimationActive={false} type="monotone" dataKey="השנה" stroke="#3b82f6" strokeWidth={3} dot={false} connectNulls={false} />
+            <Line isAnimationActive={false} type="monotone" dataKey={calc.prev.y.name} stroke="#94a3b8" strokeWidth={2} dot={false} />
+            <Line isAnimationActive={false} type="monotone" dataKey="צפי" stroke="#8b5cf6" strokeWidth={2} strokeDasharray="6 4" dot={false} />
+          </LineChart>
+        </ChartBox>
+      </Box>
+
+      <Box
+        title="צפי לפי מוסד"
+        onExport={() =>
+          downloadSheet(
+            `תחזית ${cur.name}`,
+            calc.perTrack.map((x) => ({
+              מוסד: trackName(x.t),
+              "נרשמו עד היום": x.now,
+              "צפי נרשמים": Math.round(x.expTotal),
+              "התקבלו עד היום": x.acceptedNow,
+              "צפי שיתקבלו": Math.round(x.expAccepted),
+              [`נרשמו ב${calc.prev.y.name}`]: x.prevTotal,
+              [`התקבלו ב${calc.prev.y.name}`]: x.prevAccepted,
+            })),
+          )
+        }
+      >
+        <SimpleTable
+          head={["מוסד", "נרשמו עד היום", "צפי נרשמים", "התקבלו עד היום", "צפי שיתקבלו", `נרשמו ב${calc.prev.y.name}`, `התקבלו ב${calc.prev.y.name}`]}
+          rows={calc.perTrack.map((x) => [trackName(x.t), x.now, Math.round(x.expTotal), x.acceptedNow, Math.round(x.expAccepted), x.prevTotal, x.prevAccepted])}
+        />
+      </Box>
+      <p className="text-xs text-muted-foreground">
+        איך מחושב: לפי {calc.hist.length} השנים האחרונות — איזה חלק מהנרשמים בדרך כלל כבר נרשם עד היום (בין {Math.round(calc.paces[0] * 100)}% ל-
+        {Math.round(calc.paces[calc.paces.length - 1] * 100)}%), ומזה הטווח. הצפי לקבלה: מי שכבר התקבל נספר, וכל השאר (שבתהליך ושעוד יירשמו) לפי אחוז הקבלה של כל מוסד
+        בשנים האלו (בממוצע {Math.round(calc.accAll * 100)}%). זו הערכה — היא מתעדכנת כל יום.
+      </p>
     </>
   );
 };

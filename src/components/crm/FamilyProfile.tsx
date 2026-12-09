@@ -30,6 +30,7 @@ import { Switch } from "@/components/ui/switch";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useFamilySizes } from "@/lib/family";
+import { useRisk, RISK_LABEL } from "@/lib/risk";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PrincipalCardSection } from "@/components/crm/principal/Principal";
 import { FormsDialog } from "@/components/crm/forms/FormsDialog";
@@ -41,6 +42,7 @@ import { ActivityTimeline } from "./RecentActivity";
 import { DocFiles } from "./DocFiles";
 import {
   Phone,
+  ShieldAlert,
   User,
   Users,
   Check,
@@ -90,6 +92,8 @@ export const FamilyProfile = ({ familyId, onClose, onEdit, onOpenFamily, onAddSi
   const [tab, setTab] = useState("overview");
   useEffect(() => setTab("overview"), [familyId]);
   const familySizes = useFamilySizes();
+  const riskMap = useRisk();
+  const risk = family ? riskMap.get(family.id) : undefined;
   const sibCount = family?.familyGroup ? Math.max(0, (familySizes.get(family.familyGroup) ?? 1) - 1) : 0;
 
   if (!family) return null;
@@ -161,6 +165,18 @@ export const FamilyProfile = ({ familyId, onClose, onEdit, onOpenFamily, onAddSi
                       >
                         <Users size={12} /> {sibCount === 1 ? "אח/ות אצלנו" : `${sibCount} אחים אצלנו`}
                       </button>
+                    )}
+                    {risk && risk.level !== "low" && (
+                      <span
+                        className={cn(
+                          "px-2 py-0.5 rounded-md font-bold inline-flex items-center gap-1",
+                          risk.level === "high" ? "bg-rose-500 text-white" : "bg-amber-300 text-amber-950",
+                        )}
+                        title={risk.reasons.join(" · ")}
+                        data-testid="card-risk-chip"
+                      >
+                        <ShieldAlert size={12} /> {RISK_LABEL[risk.level]}: {risk.reasons[0]}
+                      </span>
                     )}
                     {family.city && (
                       <Chip>

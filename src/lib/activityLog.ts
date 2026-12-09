@@ -16,7 +16,8 @@ export type ActivityActionType =
   | "web_registration"
   | "document_uploaded"
   | "forms_printed"
-  | "whatsapp_round";
+  | "whatsapp_round"
+  | "sibling_campaign";
 
 export interface ActivityLog {
   id: string;

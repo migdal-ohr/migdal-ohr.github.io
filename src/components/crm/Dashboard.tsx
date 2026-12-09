@@ -13,6 +13,7 @@ import { TodayTasks, type Priority } from "./TodayTasks";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { View } from "./Sidebar";
 import { WhatsAppQueue } from "./WhatsAppQueue";
+import { RiskPanel } from "./RiskPanel";
 import { addDays, startOfDay } from "@/lib/dates";
 
 interface Props {
@@ -133,6 +134,8 @@ export const Dashboard = ({ onOpenFamily, onAddStudent, onNavigate }: Props) => 
           <ArrowLeft size={15} className="ms-auto" />
         </button>
       )}
+
+      <RiskPanel onOpenFamily={onOpenFamily} ids={trackFilter === "all" ? undefined : filteredIds} />
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
         <div className="lg:col-span-3">
