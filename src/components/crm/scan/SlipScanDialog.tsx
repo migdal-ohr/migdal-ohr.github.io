@@ -34,10 +34,35 @@ interface Row {
 
 /** Family fields a sibling inherits from the student we started from. */
 const FAMILY_KEYS = [
-  "lastName", "city", "fatherName", "motherName", "fatherPhone", "motherPhone", "familyStatus", "fatherEmployment", "motherEmployment", "fatherAvrech",
-  "address", "zip", "mailAddress", "homePhone", "hmo", "religious", "email",
-  "fatherIdNumber", "fatherBirthYear", "fatherSchoolYears", "fatherAddress", "fatherCity", "fatherWhatsapp",
-  "motherIdNumber", "motherBirthYear", "motherSchoolYears", "motherAddress", "motherCity", "motherWhatsapp",
+  "lastName",
+  "city",
+  "fatherName",
+  "motherName",
+  "fatherPhone",
+  "motherPhone",
+  "familyStatus",
+  "fatherEmployment",
+  "motherEmployment",
+  "fatherAvrech",
+  "address",
+  "zip",
+  "mailAddress",
+  "homePhone",
+  "hmo",
+  "religious",
+  "email",
+  "fatherIdNumber",
+  "fatherBirthYear",
+  "fatherSchoolYears",
+  "fatherAddress",
+  "fatherCity",
+  "fatherWhatsapp",
+  "motherIdNumber",
+  "motherBirthYear",
+  "motherSchoolYears",
+  "motherAddress",
+  "motherCity",
+  "motherWhatsapp",
 ] as const;
 
 const empty = (v: unknown) => v === undefined || v === null || v === "";
@@ -97,9 +122,16 @@ export const SlipScanDialog = ({
       // who is already in the system (any school year)
       const ids = kids.map((k) => normalizeId(k.idNumber)).filter(Boolean);
       const found = new Map<string, { id: string; name: string; inThisYear: boolean }>();
-      for (const f of allFamilies) if (f.studentId && ids.includes(normalizeId(f.studentId))) found.set(normalizeId(f.studentId), { id: f.id, name: f.studentName, inThisYear: true });
+      for (const f of allFamilies)
+        if (f.studentId && ids.includes(normalizeId(f.studentId))) found.set(normalizeId(f.studentId), { id: f.id, name: f.studentName, inThisYear: true });
       if (!isDemoMode() && ids.length) {
-        const { data } = await supabase.from("students").select("id, id_number, first_name, last_name, school_year_id").in("id_number", ids.flatMap((i) => [i, i.replace(/^0+/, "")]));
+        const { data } = await supabase
+          .from("students")
+          .select("id, id_number, first_name, last_name, school_year_id")
+          .in(
+            "id_number",
+            ids.flatMap((i) => [i, i.replace(/^0+/, "")]),
+          );
         for (const s of (data as { id: string; id_number: string; first_name: string; last_name: string; school_year_id: string | null }[]) ?? []) {
           const k = normalizeId(s.id_number);
           if (!found.has(k)) found.set(k, { id: s.id, name: `${s.first_name} ${s.last_name}`, inThisYear: s.school_year_id === currentYear?.id });
@@ -112,7 +144,16 @@ export const SlipScanDialog = ({
           const track = suggestTrack(c.gender, grade);
           const existing = found.get(normalizeId(c.idNumber));
           const isBase = !!baseId && normalizeId(c.idNumber) === baseId;
-          return { key: `${i}-${c.idNumber}`, child: c, firstName: c.firstName, grade, track, existing, isBase, selected: !!track && isRelevantGrade(grade) && !existing && !isBase };
+          return {
+            key: `${i}-${c.idNumber}`,
+            child: c,
+            firstName: c.firstName,
+            grade,
+            track,
+            existing,
+            isBase,
+            selected: !!track && isRelevantGrade(grade) && !existing && !isBase,
+          };
         }),
       );
       setScan(res);
@@ -127,16 +168,21 @@ export const SlipScanDialog = ({
 
   const setRow = (key: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const chosen = rows.filter((r) => r.selected && isRelevantGrade(r.grade) && r.track);
+  // not yet at registration age (boys start at ו׳, girls at ז׳) — kept for the coming years
+  const isYoung = (r: Row) => !r.existing && !r.isBase && r.grade !== null && r.grade < (r.child.gender === "נקבה" ? 7 : 6) && !!r.child.dateOfBirth;
+  const youngCount = rows.filter(isYoung).length;
 
   const create = async () => {
-    if (!scan || !chosen.length) return;
+    if (!scan || (!chosen.length && !youngCount)) return;
     setBusy(`יוצר ${chosen.length} כרטיסים...`);
     try {
       // the sibling group: the base student's group, or a new one
       const group = base?.familyGroup || base?.id || crypto.randomUUID();
       if (base && !base.familyGroup) await updateFamily(base.id, { familyGroup: group });
 
-      const inherited = base ? (Object.fromEntries(FAMILY_KEYS.map((k) => [k, (base as unknown as Record<string, unknown>)[k]]).filter(([, v]) => !empty(v))) as Partial<Family>) : {};
+      const inherited = base
+        ? (Object.fromEntries(FAMILY_KEYS.map((k) => [k, (base as unknown as Record<string, unknown>)[k]]).filter(([, v]) => !empty(v))) as Partial<Family>)
+        : {};
       const fromSlip: Partial<Family> = {
         lastName: familyName || undefined,
         city: scan.city || undefined,
@@ -178,24 +224,52 @@ export const SlipScanDialog = ({
         if (f) made.push(f);
       }
 
-      // siblings already in this year's list join the same group
-      for (const r of rows) if (r.existing?.inThisYear && r.existing.id !== base?.id) {
-        const f = allFamilies.find((x) => x.id === r.existing!.id);
-        if (f && !f.familyGroup) await updateFamily(f.id, { familyGroup: group });
+      // younger children (not yet school age) are kept as potentials of this family, for the coming years
+      const young = rows.filter(isYoung);
+      if (young.length && !isDemoMode()) {
+        const ids = young.map((r) => normalizeId(r.child.idNumber)).filter(Boolean);
+        const { data: have } = ids.length ? await supabase.from("potentials").select("id_number").in("id_number", ids) : { data: [] };
+        const known = new Set(((have as { id_number: string | null }[]) ?? []).map((h) => normalizeId(h.id_number ?? "")));
+        const lastName = shared.lastName || familyName;
+        const fresh = young.filter((r) => !normalizeId(r.child.idNumber) || !known.has(normalizeId(r.child.idNumber)));
+        if (fresh.length)
+          await supabase.from("potentials").insert(
+            fresh.map((r) => ({
+              full_name: `${r.firstName.trim() || r.child.firstName} ${lastName}`.trim(),
+              last_name: lastName,
+              id_number: normalizeId(r.child.idNumber) || null,
+              date_of_birth: r.child.dateOfBirth,
+              grade: Math.max(0, r.grade ?? 0),
+              gender: r.child.gender === "נקבה" ? "f" : r.child.gender === "זכר" ? "m" : null,
+              family_group: group,
+              source: base ? `ספח — אח/ות של ${base.studentName}` : "ספח תעודת זהות",
+            })) as never,
+          );
       }
+
+      // siblings already in this year's list join the same group
+      for (const r of rows)
+        if (r.existing?.inThisYear && r.existing.id !== base?.id) {
+          const f = allFamilies.find((x) => x.id === r.existing!.id);
+          if (f && !f.familyGroup) await updateFamily(f.id, { familyGroup: group });
+        }
 
       // fill what is missing on the student we started from
       if (base && fillBase) {
         const patch: Partial<Family> = {};
-        for (const [k, v] of Object.entries(fromSlip)) if (!empty(v) && empty((base as unknown as Record<string, unknown>)[k])) (patch as Record<string, unknown>)[k] = v;
+        for (const [k, v] of Object.entries(fromSlip))
+          if (!empty(v) && empty((base as unknown as Record<string, unknown>)[k])) (patch as Record<string, unknown>)[k] = v;
         if (empty(base.siblingsCount)) patch.siblingsCount = rows.length;
         if (Object.keys(patch).length) await updateFamily(base.id, patch);
       }
 
-      toast.success(`נוצרו ${made.length} כרטיסים${made.length ? `: ${made.map((m) => m.firstName).join(", ")}` : ""}`, {
-        duration: 8000,
-        action: made[0] && onOpenFamily ? { label: "פתח", onClick: () => onOpenFamily(made[0].id) } : undefined,
-      });
+      toast.success(
+        `נוצרו ${made.length} כרטיסים${made.length ? `: ${made.map((m) => m.firstName).join(", ")}` : ""}${youngCount ? ` · ${youngCount} אחים קטנים נשמרו לעתיד` : ""}`,
+        {
+          duration: 8000,
+          action: made[0] && onOpenFamily ? { label: "פתח", onClick: () => onOpenFamily(made[0].id) } : undefined,
+        },
+      );
       onOpenChange(false);
     } catch (e) {
       toast.error("יצירת הכרטיסים נכשלה: " + (e instanceof Error ? e.message : String(e)));
@@ -223,7 +297,14 @@ export const SlipScanDialog = ({
           </div>
         ) : !scan ? (
           <div className="grid gap-3 sm:grid-cols-2 py-2">
-            <input ref={fileRef} type="file" accept="image/*,application/pdf,.pdf" className="hidden" onChange={(e) => handleFile(e.target.files?.[0])} data-testid="slip-file" />
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*,application/pdf,.pdf"
+              className="hidden"
+              onChange={(e) => handleFile(e.target.files?.[0])}
+              data-testid="slip-file"
+            />
             <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handleFile(e.target.files?.[0])} />
             <button
               type="button"
@@ -239,7 +320,11 @@ export const SlipScanDialog = ({
               <span className="font-semibold text-lg">העלאת קובץ</span>
               <span className="text-sm text-muted-foreground">תמונה או PDF (אפשר לגרור לכאן)</span>
             </button>
-            <button type="button" onClick={() => camRef.current?.click()} className="rounded-2xl border-2 border-dashed p-8 flex flex-col items-center gap-2 hover:border-primary hover:bg-primary/5 transition-colors">
+            <button
+              type="button"
+              onClick={() => camRef.current?.click()}
+              className="rounded-2xl border-2 border-dashed p-8 flex flex-col items-center gap-2 hover:border-primary hover:bg-primary/5 transition-colors"
+            >
               <Camera className="text-primary" size={32} />
               <span className="font-semibold text-lg">צילום בטלפון</span>
               <span className="text-sm text-muted-foreground">מצלמים את הספח ישר מהמכשיר</span>
@@ -261,11 +346,21 @@ export const SlipScanDialog = ({
               </div>
               <div>
                 <span className="text-muted-foreground">אבא: </span>
-                {father?.firstName || "—"} {father?.idNumber && <span dir="ltr" className="text-muted-foreground">({father.idNumber})</span>}
+                {father?.firstName || "—"}{" "}
+                {father?.idNumber && (
+                  <span dir="ltr" className="text-muted-foreground">
+                    ({father.idNumber})
+                  </span>
+                )}
               </div>
               <div>
                 <span className="text-muted-foreground">אמא: </span>
-                {mother?.firstName || "—"} {mother?.idNumber && <span dir="ltr" className="text-muted-foreground">({mother.idNumber})</span>}
+                {mother?.firstName || "—"}{" "}
+                {mother?.idNumber && (
+                  <span dir="ltr" className="text-muted-foreground">
+                    ({mother.idNumber})
+                  </span>
+                )}
               </div>
               {base && (
                 <label className="sm:col-span-2 flex items-center gap-2 mt-1 cursor-pointer">
@@ -293,22 +388,34 @@ export const SlipScanDialog = ({
                           onCheckedChange={(v) => setRow(r.key, { selected: !!v })}
                           aria-label={`ליצור כרטיס ל${r.firstName}`}
                         />
-                        <span className={`size-8 rounded-full grid place-items-center text-sm font-bold ${girl ? "bg-pink-100 text-pink-700" : "bg-sky-100 text-sky-700"}`} aria-hidden>
+                        <span
+                          className={`size-8 rounded-full grid place-items-center text-sm font-bold ${girl ? "bg-pink-100 text-pink-700" : "bg-sky-100 text-sky-700"}`}
+                          aria-hidden
+                        >
                           {girl ? "בת" : "בן"}
                         </span>
                         <Input value={r.firstName} onChange={(e) => setRow(r.key, { firstName: e.target.value })} className="w-28 h-9" aria-label="שם פרטי" />
                         <span className="text-sm text-muted-foreground">
                           {age !== null ? `גיל ${age}` : "גיל לא ידוע"} · {gradeText(r.grade)}
                         </span>
-                        <span className="text-xs inline-flex items-center gap-1" dir="ltr" title={r.child.idValid ? "מספר זהות תקין" : "מספר זהות לא תקין, כדאי לבדוק"}>
+                        <span
+                          className="text-xs inline-flex items-center gap-1"
+                          dir="ltr"
+                          title={r.child.idValid ? "מספר זהות תקין" : "מספר זהות לא תקין, כדאי לבדוק"}
+                        >
                           {r.child.idNumber || "—"}
-                          {r.child.idNumber && (r.child.idValid ? <ShieldCheck size={14} className="text-emerald-600" /> : <ShieldAlert size={14} className="text-amber-600" />)}
+                          {r.child.idNumber &&
+                            (r.child.idValid ? <ShieldCheck size={14} className="text-emerald-600" /> : <ShieldAlert size={14} className="text-amber-600" />)}
                         </span>
                         <span className="ms-auto">
                           {r.isBase ? (
                             <span className="text-xs rounded-full bg-muted px-2 py-1">זה התלמיד הנוכחי</span>
                           ) : r.existing ? (
-                            <button className="text-xs rounded-full bg-amber-100 text-amber-900 px-2 py-1 hover:underline" onClick={() => onOpenFamily?.(r.existing!.id)} type="button">
+                            <button
+                              className="text-xs rounded-full bg-amber-100 text-amber-900 px-2 py-1 hover:underline"
+                              onClick={() => onOpenFamily?.(r.existing!.id)}
+                              type="button"
+                            >
                               כבר במערכת{r.existing.inThisYear ? "" : " (שנה אחרת)"}
                             </button>
                           ) : null}
@@ -316,7 +423,10 @@ export const SlipScanDialog = ({
                       </div>
                       {!blocked && (
                         <div className="flex flex-wrap items-center gap-2 mt-2 ps-9">
-                          <Select value={r.track ?? "none"} onValueChange={(v) => setRow(r.key, { track: v === "none" ? null : v, selected: v !== "none" && isRelevantGrade(r.grade) })}>
+                          <Select
+                            value={r.track ?? "none"}
+                            onValueChange={(v) => setRow(r.key, { track: v === "none" ? null : v, selected: v !== "none" && isRelevantGrade(r.grade) })}
+                          >
                             <SelectTrigger className="w-44 h-9" aria-label="מוסד">
                               <SelectValue placeholder="מוסד" />
                             </SelectTrigger>
@@ -329,7 +439,10 @@ export const SlipScanDialog = ({
                               ))}
                             </SelectContent>
                           </Select>
-                          <Select value={r.grade !== null && r.grade >= 6 && r.grade <= 12 ? String(r.grade) : "none"} onValueChange={(v) => setRow(r.key, { grade: v === "none" ? null : +v, selected: v !== "none" && !!r.track })}>
+                          <Select
+                            value={r.grade !== null && r.grade >= 6 && r.grade <= 12 ? String(r.grade) : "none"}
+                            onValueChange={(v) => setRow(r.key, { grade: v === "none" ? null : +v, selected: v !== "none" && !!r.track })}
+                          >
                             <SelectTrigger className="w-32 h-9" aria-label="כיתה">
                               <SelectValue placeholder="כיתה" />
                             </SelectTrigger>
@@ -342,7 +455,9 @@ export const SlipScanDialog = ({
                               ))}
                             </SelectContent>
                           </Select>
-                          {!r.track && <span className="text-xs text-muted-foreground">{isRelevantGrade(r.grade) ? "בחרו מוסד כדי לרשום" : "לא בגיל של המוסדות"}</span>}
+                          {!r.track && (
+                            <span className="text-xs text-muted-foreground">{isRelevantGrade(r.grade) ? "בחרו מוסד כדי לרשום" : "לא בגיל של המוסדות"}</span>
+                          )}
                           {r.track && <span className="text-xs text-muted-foreground">יירשם ל{trackName(r.track)}</span>}
                         </div>
                       )}
@@ -356,11 +471,16 @@ export const SlipScanDialog = ({
               <Button variant="ghost" onClick={() => setScan(null)}>
                 סריקה אחרת
               </Button>
-              <Button onClick={create} disabled={!chosen.length || !can.add} size="lg" data-testid="slip-create">
+              <Button onClick={create} disabled={(!chosen.length && !youngCount) || !can.add} size="lg" data-testid="slip-create">
                 {chosen.length ? <UserPlus size={18} /> : <Check size={18} />}
-                {chosen.length ? `יצירת ${chosen.length} כרטיסים` : "לא נבחרו ילדים"}
+                {chosen.length ? `יצירת ${chosen.length} כרטיסים` : youngCount ? "שמירת האחים הקטנים" : "לא נבחרו ילדים"}
               </Button>
             </div>
+            {youngCount > 0 && (
+              <p className="text-xs text-muted-foreground" data-testid="slip-young">
+                {youngCount} אחים קטנים (עוד לא בגיל רישום) יישמרו ברשימת הפוטנציאליים של המשפחה — כדי שנדע עליהם כשיגיעו לגיל.
+              </p>
+            )}
             {currentYear && <p className="text-xs text-muted-foreground">הכיתות מחושבות לשנת {currentYear.name}. אפשר לשנות כל שורה לפני השמירה.</p>}
           </div>
         )}

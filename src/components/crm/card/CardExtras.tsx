@@ -1,5 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarPlus, ChevronDown, Phone, MessageSquare, StickyNote, Trash2, Users, UserPlus, Check, X, Loader2, ClipboardList, IdCard, ScanLine } from "lucide-react";
+import {
+  CalendarPlus,
+  ChevronDown,
+  Phone,
+  MessageSquare,
+  StickyNote,
+  Trash2,
+  Users,
+  UserPlus,
+  Check,
+  X,
+  Loader2,
+  ClipboardList,
+  IdCard,
+  ScanLine,
+} from "lucide-react";
 import { SlipScanDialog } from "@/components/crm/scan/SlipScanDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +38,14 @@ import {
   RELIGIOUS_LABELS,
   STATION_LABELS,
   StationKey,
+  REGISTRATION_TRACK_BADGE,
+  REGISTRATION_TRACK_LABELS,
+  STAGE_LABELS,
+  type Stage,
 } from "@/types/crm";
+import { dedupeChildren, fetchFamilyMembers, openStudentAnyYear, type FamilyMember } from "@/lib/family";
+import { StudentAvatar } from "@/components/crm/StudentAvatar";
+import { gradeText } from "@/lib/slip";
 import {
   addEvent,
   addLogEntry,
@@ -44,7 +66,19 @@ const fmtDateTime = (iso: string) =>
   new Date(iso).toLocaleString("he-IL", { weekday: "short", day: "numeric", month: "numeric", year: "2-digit", hour: "2-digit", minute: "2-digit" });
 const fmtDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("he-IL") : "");
 
-const SectionToggle = ({ icon: Icon, title, badge, children, defaultOpen = false }: { icon: typeof Phone; title: string; badge?: React.ReactNode; children: React.ReactNode; defaultOpen?: boolean }) => (
+const SectionToggle = ({
+  icon: Icon,
+  title,
+  badge,
+  children,
+  defaultOpen = false,
+}: {
+  icon: typeof Phone;
+  title: string;
+  badge?: React.ReactNode;
+  children: React.ReactNode;
+  defaultOpen?: boolean;
+}) => (
   <Collapsible defaultOpen={defaultOpen}>
     <CollapsibleTrigger className="w-full flex items-center justify-between p-3 rounded-xl border border-border bg-muted/40 hover:bg-muted transition-colors group">
       <span className="flex items-center gap-2 font-semibold text-sm">
@@ -180,7 +214,12 @@ export const EventsSection = ({ family, open: startOpen }: { family: Family; ope
   };
 
   return (
-    <SectionToggle icon={CalendarPlus} title="פגישות, סיורים וראיונות" badge={events.length ? <span className="text-xs text-muted-foreground">({events.length})</span> : null} defaultOpen={startOpen || events.length > 0}>
+    <SectionToggle
+      icon={CalendarPlus}
+      title="פגישות, סיורים וראיונות"
+      badge={events.length ? <span className="text-xs text-muted-foreground">({events.length})</span> : null}
+      defaultOpen={startOpen || events.length > 0}
+    >
       <div className="space-y-2">
         {events.length === 0 && <p className="text-sm text-muted-foreground">עוד לא נקבעו אירועים.</p>}
         {events.map((e) => (
@@ -192,10 +231,20 @@ export const EventsSection = ({ family, open: startOpen }: { family: Family; ope
             <span className="ms-auto flex items-center gap-1">
               {can.attendance || can.appointments ? (
                 <>
-                  <Button size="sm" variant={e.attended === true ? "default" : "outline"} className="h-7 px-2" onClick={() => mark(e.id, e.attended === true ? null : true)}>
+                  <Button
+                    size="sm"
+                    variant={e.attended === true ? "default" : "outline"}
+                    className="h-7 px-2"
+                    onClick={() => mark(e.id, e.attended === true ? null : true)}
+                  >
                     <Check size={13} /> הגיע
                   </Button>
-                  <Button size="sm" variant={e.attended === false ? "destructive" : "outline"} className="h-7 px-2" onClick={() => mark(e.id, e.attended === false ? null : false)}>
+                  <Button
+                    size="sm"
+                    variant={e.attended === false ? "destructive" : "outline"}
+                    className="h-7 px-2"
+                    onClick={() => mark(e.id, e.attended === false ? null : false)}
+                  >
                     <X size={13} /> לא הגיע
                   </Button>
                 </>
@@ -314,7 +363,12 @@ export const LogSection = ({ family, open }: { family: Family; open?: boolean })
   };
 
   return (
-    <SectionToggle icon={ClipboardList} title="שיחות, ראיונות והערות" badge={entries.length ? <span className="text-xs text-muted-foreground">({entries.length})</span> : null} defaultOpen={open || entries.length > 0}>
+    <SectionToggle
+      icon={ClipboardList}
+      title="שיחות, ראיונות והערות"
+      badge={entries.length ? <span className="text-xs text-muted-foreground">({entries.length})</span> : null}
+      defaultOpen={open || entries.length > 0}
+    >
       <div className="space-y-3">
         {kinds.length > 0 && (
           <div className="rounded-xl border p-3 space-y-2 bg-muted/30">
@@ -326,7 +380,10 @@ export const LogSection = ({ family, open }: { family: Family; open?: boolean })
                     key={k}
                     type="button"
                     onClick={() => setKind(k)}
-                    className={cn("flex items-center gap-1 rounded-lg px-2.5 py-1 text-sm", kind === k ? "bg-background shadow-sm font-semibold" : "text-muted-foreground")}
+                    className={cn(
+                      "flex items-center gap-1 rounded-lg px-2.5 py-1 text-sm",
+                      kind === k ? "bg-background shadow-sm font-semibold" : "text-muted-foreground",
+                    )}
                   >
                     <Icon size={13} /> {LOG_META[k].label}
                   </button>
@@ -348,9 +405,20 @@ export const LogSection = ({ family, open }: { family: Family; open?: boolean })
                   </SelectContent>
                 </Select>
               ) : (
-                <Input value={participant} onChange={(e) => setParticipant(e.target.value)} placeholder={kind === "call" ? "עם מי (אבא / אמא…)" : "נושא (לא חובה)"} maxLength={120} />
+                <Input
+                  value={participant}
+                  onChange={(e) => setParticipant(e.target.value)}
+                  placeholder={kind === "call" ? "עם מי (אבא / אמא…)" : "נושא (לא חובה)"}
+                  maxLength={120}
+                />
               )}
-              <Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} aria-label="מתי (ברירת מחדל: עכשיו)" title="מתי (ברירת מחדל: עכשיו)" />
+              <Input
+                type="datetime-local"
+                value={when}
+                onChange={(e) => setWhen(e.target.value)}
+                aria-label="מתי (ברירת מחדל: עכשיו)"
+                title="מתי (ברירת מחדל: עכשיו)"
+              />
             </div>
             <Textarea rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder={LOG_META[kind].placeholder} maxLength={4000} />
             <div className="flex flex-wrap items-center gap-2">
@@ -423,12 +491,62 @@ export const LogSection = ({ family, open }: { family: Family; open?: boolean })
 
 /* ------------------------------ siblings ------------------------------ */
 
-export const SiblingsSection = ({ family, onOpenFamily, onAddSibling }: { family: Family; onOpenFamily: (id: string) => void; onAddSibling: (prefill: Partial<Family>) => void }) => {
-  const { can } = useSession();
+export const SiblingsSection = ({
+  family,
+  onOpenFamily,
+  onAddSibling,
+}: {
+  family: Family;
+  onOpenFamily: (id: string) => void;
+  onAddSibling: (prefill: Partial<Family>) => void;
+}) => {
+  const { can, years } = useSession();
   const { allFamilies, updateFamily } = useCrm();
   const [scanOpen, setScanOpen] = useState(false);
   const group = family.familyGroup;
-  const siblings = useMemo(() => (group ? allFamilies.filter((f) => f.familyGroup === group && f.id !== family.id) : []), [allFamilies, group, family.id]);
+  const [members, setMembers] = useState<FamilyMember[] | null>(null);
+  const [little, setLittle] = useState<{ id: string; full_name: string; date_of_birth: string | null; gender: string | null }[]>([]);
+  // refetch when the family changes or cards were added (scan / manual sibling)
+  const localCount = useMemo(() => (group ? allFamilies.filter((f) => f.familyGroup === group).length : 0), [allFamilies, group]);
+  useEffect(() => {
+    let alive = true;
+    if (!group) {
+      setMembers([]);
+      setLittle([]);
+      return;
+    }
+    fetchFamilyMembers(group).then(
+      (m) => alive && setMembers(m),
+      () => alive && setMembers([]),
+    );
+    supabase
+      .from("potentials")
+      .select("id, full_name, date_of_birth, gender")
+      .eq("family_group", group)
+      .eq("converted", false)
+      .then(({ data }) => alive && setLittle((data as typeof little) ?? []));
+    return () => {
+      alive = false;
+    };
+  }, [group, localCount, scanOpen]);
+
+  const yearOrder = useMemo(() => {
+    const sorted = years.filter((y) => y.starts_on).sort((a, b) => (a.starts_on! < b.starts_on! ? -1 : 1));
+    const m = new Map(sorted.map((y, i) => [y.id, i]));
+    return (id: string | null) => (id ? (m.get(id) ?? -1) : -1);
+  }, [years]);
+  const yearName = (id: string | null) => years.find((y) => y.id === id)?.name ?? "ללא שנה";
+  const currentYearId = years.find((y) => y.is_current)?.id;
+  const me = (m: FamilyMember) =>
+    m.id === family.id || (!!m.idNumber && !!family.studentId && m.idNumber.replace(/^0+/, "") === family.studentId.replace(/^0+/, ""));
+  const siblings = useMemo(
+    () =>
+      dedupeChildren(
+        (members ?? []).filter((m) => !me(m)),
+        yearOrder,
+      ),
+    [members, yearOrder],
+  ); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = async () => {
     let g = group;
@@ -437,39 +555,120 @@ export const SiblingsSection = ({ family, onOpenFamily, onAddSibling }: { family
       await updateFamily(family.id, { familyGroup: g });
     }
     const keep = [
-      "lastName", "city", "fatherName", "motherName", "fatherPhone", "motherPhone", "familyStatus", "fatherEmployment", "motherEmployment", "fatherAvrech",
-      "address", "zip", "mailAddress", "homePhone", "hmo", "religious", "siblingsCount",
-      "fatherIdNumber", "fatherBirthYear", "fatherSchoolYears", "fatherAddress", "fatherCity", "fatherWhatsapp",
-      "motherIdNumber", "motherBirthYear", "motherSchoolYears", "motherAddress", "motherCity", "motherWhatsapp", "registrationTrack",
+      "lastName",
+      "city",
+      "fatherName",
+      "motherName",
+      "fatherPhone",
+      "motherPhone",
+      "familyStatus",
+      "fatherEmployment",
+      "motherEmployment",
+      "fatherAvrech",
+      "address",
+      "zip",
+      "mailAddress",
+      "homePhone",
+      "hmo",
+      "religious",
+      "siblingsCount",
+      "fatherIdNumber",
+      "fatherBirthYear",
+      "fatherSchoolYears",
+      "fatherAddress",
+      "fatherCity",
+      "fatherWhatsapp",
+      "motherIdNumber",
+      "motherBirthYear",
+      "motherSchoolYears",
+      "motherAddress",
+      "motherCity",
+      "motherWhatsapp",
+      "registrationTrack",
     ] as const;
     const prefill = Object.fromEntries(keep.map((k) => [k, (family as unknown as Record<string, unknown>)[k]])) as Partial<Family>;
     onAddSibling({ ...prefill, familyGroup: g });
   };
 
-  if (!siblings.length && !can.add) return null;
+  const status = (m: FamilyMember) =>
+    m.outcome ? (OUTCOME_LABELS[m.outcome as Outcome] ?? m.outcome) : m.archived ? "בארכיון" : (STAGE_LABELS[m.stage as Stage] ?? m.stage);
+
+  if (!siblings.length && !little.length && !can.add) return null;
   return (
-    <section>
+    <section data-testid="siblings-section">
       <SlipScanDialog open={scanOpen} onOpenChange={setScanOpen} base={family} onOpenFamily={onOpenFamily} />
       <h3 className="text-xs font-bold text-muted-foreground tracking-wider mb-3 flex items-center gap-1">
-        <Users size={13} /> אחים במערכת
-      </h3>
-      <div className="flex flex-wrap gap-2">
-        {siblings.map((s) => (
-          <button key={s.id} onClick={() => onOpenFamily(s.id)} className="rounded-xl border px-3 py-1.5 text-sm hover:bg-muted">
-            {s.studentName} <span className="text-xs text-muted-foreground">· כיתה {s.grade}</span>
-          </button>
-        ))}
-        {can.add && (
-          <>
-            <Button size="sm" onClick={() => setScanOpen(true)}>
-              <ScanLine size={14} /> הוספת כל האחים מספח
-            </Button>
-            <Button size="sm" variant="outline" onClick={add}>
-              <UserPlus size={14} /> הוספת אח ידנית
-            </Button>
-          </>
+        <Users size={13} /> אחים במערכת{siblings.length ? ` (${siblings.length})` : ""}
+        {siblings.length >= 2 && (
+          <span className="ms-2 rounded-full bg-primary-soft text-primary px-2 py-0.5 text-[11px] font-bold">
+            משפחה ותיקה · {siblings.length + 1} ילדים אצלנו
+          </span>
         )}
-      </div>
+      </h3>
+      {members === null && group ? (
+        <div className="text-sm text-muted-foreground flex items-center gap-2 mb-3">
+          <Loader2 size={14} className="animate-spin" /> טוען אחים…
+        </div>
+      ) : (
+        siblings.length > 0 && (
+          <div className={cn("grid grid-cols-1 gap-2 mb-3", siblings.length > 2 && "sm:grid-cols-2")}>
+            {siblings.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                data-testid="sibling-card"
+                onClick={() => (allFamilies.some((f) => f.id === s.id) ? onOpenFamily(s.id) : openStudentAnyYear(s.id, s.yearId))}
+                className="flex items-center gap-2.5 rounded-xl border p-2 text-right hover:bg-muted/60 transition-colors"
+              >
+                <StudentAvatar
+                  photoPath={s.photoPath ?? undefined}
+                  name={s.firstName}
+                  iconSize={18}
+                  className="size-10 rounded-full bg-muted border text-muted-foreground"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-sm truncate">
+                    {s.firstName} {s.lastName}
+                  </span>
+                  <span className="block text-xs text-muted-foreground truncate">
+                    {s.yearId === currentYearId ? "השנה" : `שנה״ל ${yearName(s.yearId)}`} · {gradeText(s.grade)} · {status(s)}
+                  </span>
+                </span>
+                {s.track && (
+                  <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded-md border shrink-0", REGISTRATION_TRACK_BADGE[s.track])}>
+                    {REGISTRATION_TRACK_LABELS[s.track] ?? s.track}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )
+      )}
+      {little.length > 0 && (
+        <div className="mb-3 rounded-xl border border-dashed p-2.5 text-sm">
+          <div className="text-xs font-bold text-muted-foreground mb-1">אחים קטנים (מהספח — עוד לא בגיל רישום)</div>
+          <ul className="space-y-0.5">
+            {little.map((k) => (
+              <li key={k.id} className="flex justify-between gap-2">
+                <span>
+                  {k.full_name} {k.gender === "f" ? "(בת)" : k.gender === "m" ? "(בן)" : ""}
+                </span>
+                <span className="text-xs text-muted-foreground">{k.date_of_birth ? `נולד/ה ${new Date(k.date_of_birth).getFullYear()}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {can.add && (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => setScanOpen(true)}>
+            <ScanLine size={14} /> הוספת כל האחים מספח
+          </Button>
+          <Button size="sm" variant="outline" onClick={add}>
+            <UserPlus size={14} /> הוספת אח ידנית
+          </Button>
+        </div>
+      )}
     </section>
   );
 };

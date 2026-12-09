@@ -16,6 +16,7 @@ import {
   DoorOpen as DoorIcon,
   MapPin as MapIcon,
   Table2 as TableIcon,
+  Users as UsersIcon,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { isDemoMode } from "@/lib/api";
@@ -43,6 +44,8 @@ export interface Row {
   end: string | null;
   archived: boolean;
   reason: string | null;
+  family: string | null;
+  kid: string;
 }
 type Tuple = [
   string | null,
@@ -59,6 +62,8 @@ type Tuple = [
   string | null,
   boolean,
   string | null,
+  string | null,
+  string,
 ];
 
 let cache: Promise<Row[]> | null = null;
@@ -83,6 +88,8 @@ const loadRows = (): Promise<Row[]> => {
         end: t[11],
         archived: t[12],
         reason: t[13],
+        family: t[14] ?? null,
+        kid: t[15] ?? "",
       }));
     })();
     cache.catch(() => (cache = null));
@@ -420,6 +427,17 @@ export const MultiYearReports = () => {
       <ReportSection icon={MapIcon} title="מאיפה מגיעים התלמידים" hint="ערים לאורך השנים, בתי ספר קודמים ופעילים" testId="report-sources" onOpen={opened}>
         {wrap((d) => (
           <SourcesReport rows={d} />
+        ))}
+      </ReportSection>
+      <ReportSection
+        icon={UsersIcon}
+        title="משפחות ואחים"
+        hint="כמה משפחות ותיקות, האם אחים מצליחים יותר, ואחים קטנים שיגיעו לגיל"
+        testId="report-families"
+        onOpen={opened}
+      >
+        {wrap((d) => (
+          <FamiliesReport rows={d} />
         ))}
       </ReportSection>
       <ReportSection icon={TableIcon} title="מחולל דוחות" hint="בוחרים שורות ועמודות — מקבלים טבלה, ומורידים לאקסל" testId="report-builder" onOpen={opened}>
@@ -874,6 +892,227 @@ const BuilderReport = ({ rows }: { rows: Row[] }) => {
       <p className="text-xs text-muted-foreground">
         הסינון שלמעלה (שנים, מוסדות, עיר, בנים/בנות) חל גם על הטבלה הזו. כולל {rows.length.toLocaleString("he-IL")} תלמידים.
       </p>
+    </>
+  );
+};
+
+/* F. Families & siblings */
+const GEM: [number, string][] = [
+  [400, "ת"],
+  [300, "ש"],
+  [200, "ר"],
+  [100, "ק"],
+  [90, "צ"],
+  [80, "פ"],
+  [70, "ע"],
+  [60, "ס"],
+  [50, "נ"],
+  [40, "מ"],
+  [30, "ל"],
+  [20, "כ"],
+  [10, "י"],
+  [9, "ט"],
+  [8, "ח"],
+  [7, "ז"],
+  [6, "ו"],
+  [5, "ה"],
+  [4, "ד"],
+  [3, "ג"],
+  [2, "ב"],
+  [1, "א"],
+];
+/** School year that starts in September of `y` → its Hebrew name, e.g. 2026 → תשפ״ז. */
+export const hebrewSchoolYear = (y: number): string => {
+  let n = (y + 3761) % 1000;
+  let out = "";
+  for (const [v, l] of GEM) {
+    if (n === 15 || n === 16) {
+      out += n === 15 ? "טו" : "טז";
+      n = 0;
+      break;
+    }
+    while (n >= v) {
+      out += l;
+      n -= v;
+    }
+  }
+  return out.length > 1 ? `${out.slice(0, -1)}״${out.slice(-1)}` : `${out}׳`;
+};
+
+const FamiliesReport = ({ rows }: { rows: Row[] }) => {
+  const yearsAsc = useYearsAsc();
+  const order = useMemo(() => new Map(yearsAsc.map((y, i) => [y.id, i])), [yearsAsc]);
+  const cur = yearsAsc.find((y) => y.is_current);
+  const startYear = cur?.starts_on ? new Date(cur.starts_on).getFullYear() : new Date().getFullYear();
+
+  const calc = useMemo(() => {
+    // children per family (distinct kids, across the filtered rows)
+    const kids = new Map<string, Set<string>>();
+    for (const r of rows) if (r.family) (kids.get(r.family) ?? kids.set(r.family, new Set()).get(r.family)!).add(r.kid);
+    const big = [...kids.entries()].filter(([, k]) => k.size >= 2);
+    const bigSet = new Set(big.map(([g]) => g));
+    const withSib = rows.filter((r) => r.family && bigSet.has(r.family));
+    const without = rows.filter((r) => !r.family || !bigSet.has(r.family));
+    const rate = (rs: Row[]) => ({
+      n: rs.length,
+      accepted: pct(rs.filter(isAccepted).length, rs.length),
+      studying: pct(rs.filter(isStudying).length, rs.length),
+      left: pct(rs.filter((r) => r.outcome === "left").length, rs.filter(isStudying).length),
+    });
+    // per year: how many registrants already had an older brother/sister with us in an earlier year
+    const firstYear = new Map<string, Map<string, number>>(); // family → kid → first year index
+    for (const r of rows) {
+      if (!r.family || !r.year || !order.has(r.year)) continue;
+      const m = firstYear.get(r.family) ?? firstYear.set(r.family, new Map()).get(r.family)!;
+      const o = order.get(r.year)!;
+      if (!m.has(r.kid) || m.get(r.kid)! > o) m.set(r.kid, o);
+    }
+    const perYear = yearsAsc
+      .map((y, i) => {
+        const rs = rows.filter((r) => r.year === y.id);
+        const via = rs.filter((r) => {
+          const m = r.family ? firstYear.get(r.family) : undefined;
+          return !!m && [...m.entries()].some(([k, o]) => k !== r.kid && o < i);
+        }).length;
+        return { name: y.name, נרשמו: rs.length, "דרך אח/ות": via, pct: pct(via, rs.length) };
+      })
+      .filter((x) => x.נרשמו > 0);
+    const sizes = new Map<number, number>();
+    for (const [, k] of big) sizes.set(k.size, (sizes.get(k.size) ?? 0) + 1);
+    const top = [...big]
+      .sort((a, b) => b[1].size - a[1].size)
+      .slice(0, 15)
+      .map(([g, k]) => ({ g, n: k.size }));
+    return { big, withSib, without, sib: rate(withSib), solo: rate(without), perYear, sizes: [...sizes.entries()].sort((a, b) => a[0] - b[0]), top };
+  }, [rows, order, yearsAsc]);
+
+  // names for the biggest families
+  const [names, setNames] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    const groups = calc.top.map((t) => t.g);
+    if (!groups.length) return;
+    supabase
+      .from("students")
+      .select("first_name, last_name, birth_date, fg:details->>familyGroup")
+      .in("details->>familyGroup", groups)
+      .then(({ data }) => {
+        const m = new Map<string, { last: string; first: Set<string> }>();
+        for (const r of (data ?? []) as { first_name: string; last_name: string; fg: string }[]) {
+          const e = m.get(r.fg) ?? m.set(r.fg, { last: r.last_name, first: new Set() }).get(r.fg)!;
+          e.first.add(r.first_name);
+        }
+        setNames(new Map([...m.entries()].map(([g, e]) => [g, `${e.last}: ${[...e.first].join(", ")}`])));
+      });
+  }, [calc.top]);
+
+  // younger siblings read from ID appendixes — when they reach registration age
+  const [little, setLittle] = useState<{ date_of_birth: string | null; gender: string | null }[] | null>(null);
+  useEffect(() => {
+    supabase
+      .from("potentials")
+      .select("date_of_birth, gender")
+      .not("family_group", "is", null)
+      .eq("converted", false)
+      .then(({ data }) => setLittle((data as typeof little) ?? []));
+  }, []);
+  const upcoming = useMemo(() => {
+    const m = new Map<number, { boys: number; girls: number }>();
+    for (const k of little ?? []) {
+      if (!k.date_of_birth) continue;
+      const by = new Date(k.date_of_birth).getFullYear();
+      const firstGrade = k.gender === "f" ? 7 : 6; // boys start at ו׳ (מתיבתא), girls at ז׳ (אפיקי אור)
+      const y = Math.max(startYear + 1, by + 5 + firstGrade);
+      const e = m.get(y) ?? m.set(y, { boys: 0, girls: 0 }).get(y)!;
+      if (k.gender === "f") e.girls++;
+      else e.boys++;
+    }
+    return [...m.entries()].sort((a, b) => a[0] - b[0]);
+  }, [little, startYear]);
+
+  const totalKids = calc.withSib.length ? new Set(calc.withSib.map((r) => r.kid)).size : 0;
+  return (
+    <>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Big label="משפחות עם 2 ילדים ומעלה אצלנו" value={calc.big.length.toLocaleString("he-IL")} tone="text-primary" />
+        <Big label="ילדים מהמשפחות האלה" value={totalKids.toLocaleString("he-IL")} sub={`${pct(calc.withSib.length, rows.length)}% מהרשומות`} />
+        <Big
+          label="אחוז קבלה — עם אח / בלי"
+          value={`${calc.sib.accepted}% / ${calc.solo.accepted}%`}
+          tone={calc.sib.accepted >= calc.solo.accepted ? "text-success" : "text-destructive"}
+        />
+        <Big
+          label="אחוז עזיבה — עם אח / בלי"
+          value={`${calc.sib.left}% / ${calc.solo.left}%`}
+          tone={calc.sib.left <= calc.solo.left ? "text-success" : "text-destructive"}
+          sub="מתוך מי שלמד"
+        />
+      </div>
+      <Box
+        title="נרשמים שכבר היה להם אח/ות אצלנו — לפי שנה"
+        onExport={() =>
+          downloadSheet(
+            "נרשמים-דרך-אחים",
+            calc.perYear.map((p) => ({ שנה: p.name, נרשמו: p.נרשמו, "דרך אח/ות": p["דרך אח/ות"], "%": p.pct })),
+          )
+        }
+      >
+        <ChartBox height={240}>
+          <BarChart data={calc.perYear}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+            <XAxis dataKey="name" reversed tick={{ fontSize: 11 }} />
+            <YAxis orientation="right" allowDecimals={false} width={40} />
+            <Tooltip contentStyle={tooltipStyle} />
+            <Legend />
+            <Bar isAnimationActive={false} dataKey="נרשמו" fill="#93c5fd" radius={[4, 4, 0, 0]} />
+            <Bar isAnimationActive={false} dataKey="דרך אח/ות" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+          </BarChart>
+        </ChartBox>
+      </Box>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Box title="עם אח אצלנו מול בלי">
+          <SimpleTable
+            head={["", "רשומות", "% קבלה", "% למדו", "% עזיבה"]}
+            rows={[
+              ["עם אח/ות אצלנו", calc.sib.n, `${calc.sib.accepted}%`, `${calc.sib.studying}%`, `${calc.sib.left}%`],
+              ["בלי", calc.solo.n, `${calc.solo.accepted}%`, `${calc.solo.studying}%`, `${calc.solo.left}%`],
+            ]}
+          />
+          <div className="mt-3 text-xs text-muted-foreground">גודל המשפחות: {calc.sizes.map(([k, n]) => `${n} משפחות עם ${k} ילדים`).join(" · ")}</div>
+        </Box>
+        <Box
+          title="אחים קטנים שיגיעו לגיל רישום"
+          onExport={
+            upcoming.length
+              ? () =>
+                  downloadSheet(
+                    "אחים-קטנים-לפי-שנה",
+                    upcoming.map(([y, c]) => ({ "שנה״ל": hebrewSchoolYear(y), בנים: c.boys, בנות: c.girls })),
+                  )
+              : undefined
+          }
+        >
+          {little === null ? (
+            <Loading />
+          ) : upcoming.length ? (
+            <SimpleTable head={["שנה״ל", "בנים", "בנות"]} rows={upcoming.map(([y, c]) => [`${hebrewSchoolYear(y)} (${y})`, c.boys, c.girls])} />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              עדיין אין. בכל סריקת ספח, האחים הקטנים נשמרים אוטומטית — ואז יופיע כאן כמה ילדים מגיעים לגיל רישום בכל שנה.
+            </p>
+          )}
+        </Box>
+      </div>
+      <Box
+        title="המשפחות עם הכי הרבה ילדים אצלנו"
+        onExport={() =>
+          downloadSheet(
+            "משפחות-גדולות",
+            calc.top.map((t) => ({ משפחה: names.get(t.g) ?? "", ילדים: t.n })),
+          )
+        }
+      >
+        <SimpleTable head={["משפחה", "ילדים"]} rows={calc.top.map((t) => [names.get(t.g) ?? "…", t.n])} />
+      </Box>
     </>
   );
 };

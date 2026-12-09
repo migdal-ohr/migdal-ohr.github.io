@@ -72,6 +72,9 @@ const fileFromHash = (): string | null => {
   return m ? m[1] : null;
 };
 
+/** A card to open once the (other) school year has loaded. */
+let pendingOpen: string | null = null;
+
 const Shell = () => {
   const [view, setViewState] = useState<View>(viewFromHash);
   const [fileId, setFileId] = useState<string | null>(fileFromHash);
@@ -82,7 +85,7 @@ const Shell = () => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const { getFamily, loading, error, reload, backendKind } = useCrm();
-  const can = useSession().can;
+  const { can, yearId, setYearId } = useSession();
   // a principal without general access lives only in his inbox + the files sent to him
   const principalOnly = can.principalOnly;
   const shownView: View = principalOnly ? "principal" : view;
@@ -149,6 +152,26 @@ const Shell = () => {
     setFormOpen(true);
   };
   const openFamily = useCallback((id: string) => (principalOnly ? openFile(id) : setFamilyId(id)), [principalOnly, openFile]);
+
+  // A sibling from another school year: switch to that year, then open the card once it is loaded.
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const { id, yearId: y } = (e as CustomEvent<{ id: string; yearId: string | null }>).detail;
+      if (getFamily(id)) return openFamily(id);
+      setFamilyId(null);
+      pendingOpen = id; // survives the remount that a year switch causes
+      if (y && y !== yearId) setYearId(y);
+    };
+    window.addEventListener("crm:open-student", onOpen);
+    return () => window.removeEventListener("crm:open-student", onOpen);
+  }, [getFamily, openFamily, yearId, setYearId]);
+  useEffect(() => {
+    if (pendingOpen && !loading && getFamily(pendingOpen)) {
+      const id = pendingOpen;
+      pendingOpen = null;
+      openFamily(id);
+    }
+  }, [loading, getFamily, openFamily]);
 
   return (
     <div className="min-h-screen bg-gradient-soft flex w-full" dir="rtl">

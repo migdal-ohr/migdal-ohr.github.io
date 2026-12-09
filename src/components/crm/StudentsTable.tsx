@@ -1,5 +1,5 @@
 import { useRecruiters } from "@/lib/api/extras";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCan } from "@/lib/session";
 import { useCrm } from "@/store/crmStore";
 import {
@@ -56,6 +56,7 @@ import {
 } from "lucide-react";
 import { FormsDialog } from "@/components/crm/forms/FormsDialog";
 import { StudentAvatar } from "@/components/crm/StudentAvatar";
+import { useFamilySizes } from "@/lib/family";
 import { cn } from "@/lib/utils";
 import { formatPhone } from "@/lib/whatsapp";
 import { exportFamiliesToExcel } from "@/lib/excel";
@@ -104,6 +105,9 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
   const [rsvp, setRsvp] = useState<RsvpFilter>(saved.rsvp ?? "all");
   const [outcome, setOutcome] = useState<string>(saved.outcome ?? "all");
   const [recruiter, setRecruiter] = useState<string>(saved.recruiter ?? "all");
+  const [sib, setSib] = useState<string>(saved.sib ?? "all");
+  const familySizes = useFamilySizes();
+  const siblingsOf = useCallback((f: Family) => (f.familyGroup ? Math.max(0, (familySizes.get(f.familyGroup) ?? 1) - 1) : 0), [familySizes]);
   const { recruiters } = useRecruiters();
   const [showArchived, setShowArchived] = useState<boolean>(saved.showArchived ?? false);
   const [viewMode, setViewMode] = useState<"table" | "gallery">(() => {
@@ -146,6 +150,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
           rsvp,
           outcome,
           recruiter,
+          sib,
           showArchived,
           sortKey,
           sortDir,
@@ -155,7 +160,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
     } catch {
       /* ignore */
     }
-  }, [search, track, stage, grade, city, docs, meeting, rsvp, outcome, recruiter, showArchived, sortKey, sortDir, pageSize]);
+  }, [search, track, stage, grade, city, docs, meeting, rsvp, outcome, recruiter, sib, showArchived, sortKey, sortDir, pageSize]);
 
   const source = showArchived ? archivedFamilies : families;
 
@@ -188,6 +193,8 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
       if (rsvp !== "all" && (f.rsvpStatus ?? "pending") !== rsvp) return false;
       if (outcome !== "all" && (f.outcome ?? "in_process") !== outcome) return false;
       if (recruiter !== "all" && (recruiter === "none" ? !!f.recruiterId : f.recruiterId !== recruiter)) return false;
+      if (sib === "yes" && !siblingsOf(f)) return false;
+      if (sib === "no" && siblingsOf(f)) return false;
       const ds = docStats.get(f.id)!;
       if (docs === "missing" && ds.done >= ds.total) return false;
       if (docs === "complete" && ds.done < ds.total) return false;
@@ -202,7 +209,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
       }
       return true;
     });
-  }, [source, search, track, stage, grade, city, rsvp, outcome, recruiter, docs, meeting, docStats, getAppointment]);
+  }, [source, search, track, stage, grade, city, rsvp, outcome, recruiter, sib, siblingsOf, docs, meeting, docStats, getAppointment]);
 
   const sorted = useMemo(() => {
     const dir = sortDir === "asc" ? 1 : -1;
@@ -263,7 +270,8 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
     (city !== "all" ? 1 : 0) +
     (docs !== "all" ? 1 : 0) +
     (meeting !== "all" ? 1 : 0) +
-    (rsvp !== "all" ? 1 : 0);
+    (rsvp !== "all" ? 1 : 0) +
+    (sib !== "all" ? 1 : 0);
 
   const clearFilters = () => {
     setSearch("");
@@ -274,6 +282,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
     setDocs("all");
     setMeeting("all");
     setRsvp("all");
+    setSib("all");
   };
 
   const toggleSort = (k: SortKey) => {
@@ -388,6 +397,15 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
             />
           )}
           <FilterSelect value={grade} onChange={setGrade} label="כיתה" options={GRADES.map((g) => [String(g), GRADE_LABEL[g]])} />
+          <FilterSelect
+            value={sib}
+            onChange={setSib}
+            label="אחים"
+            options={[
+              ["yes", "יש אח אצלנו"],
+              ["no", "בלי אחים אצלנו"],
+            ]}
+          />
           <FilterSelect value={city} onChange={setCity} label="עיר" options={cities.map(([c, n]) => [c, `${c} (${n})`])} />
           <FilterSelect
             value={docs}
@@ -525,7 +543,10 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
                   )}
                 </div>
                 <div className="p-2.5">
-                  <div className="font-semibold text-sm truncate group-hover:text-primary">{f.studentName}</div>
+                  <div className="font-semibold text-sm truncate group-hover:text-primary flex items-center gap-1">
+                    <span className="truncate">{f.studentName}</span>
+                    {siblingsOf(f) > 0 && <SiblingBadge n={siblingsOf(f)} />}
+                  </div>
                   <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
                     <span className={cn("size-2 rounded-full shrink-0", STAGE_DOT[f.stage])} />
                     <span className="truncate">
@@ -611,8 +632,11 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
                             className="size-9 rounded-full bg-muted border text-muted-foreground"
                           />
                           <div className="min-w-0">
-                            <div className="font-semibold">{f.studentName}</div>
-                            <div className="text-xs text-muted-foreground truncate max-w-[200px]">{f.parentNames}</div>
+                            <div className="font-semibold whitespace-nowrap">{f.studentName}</div>
+                            <div className="text-xs text-muted-foreground flex items-center gap-1.5 max-w-[240px]">
+                              {siblingsOf(f) > 0 && <SiblingBadge n={siblingsOf(f)} />}
+                              <span className="truncate">{f.parentNames}</span>
+                            </div>
                           </div>
                         </div>
                       </td>
@@ -773,7 +797,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
 
 const FilterSelect = ({ value, onChange, label, options }: { value: string; onChange: (v: string) => void; label: string; options: [string, string][] }) => (
   <Select value={value} onValueChange={onChange}>
-    <SelectTrigger className={cn("h-9 w-auto min-w-[120px] gap-2 bg-card", value !== "all" && "border-primary text-primary font-semibold")}>
+    <SelectTrigger aria-label={label} className={cn("h-9 w-auto min-w-[120px] gap-2 bg-card", value !== "all" && "border-primary text-primary font-semibold")}>
       <SelectValue placeholder={label} />
     </SelectTrigger>
     <SelectContent>
@@ -785,4 +809,15 @@ const FilterSelect = ({ value, onChange, label, options }: { value: string; onCh
       ))}
     </SelectContent>
   </Select>
+);
+
+/** "יש אח אצלנו" — how many brothers/sisters of this student are (or were) with us, in any year. */
+const SiblingBadge = ({ n }: { n: number }) => (
+  <span
+    className="inline-flex items-center gap-0.5 rounded-full bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200 px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap shrink-0"
+    title={`${n} ${n === 1 ? "אח/ות" : "אחים"} אצלנו (בכל השנים)`}
+    data-testid="sibling-badge"
+  >
+    <Users size={10} /> {n === 1 ? "אח אצלנו" : `${n} אחים`}
+  </span>
 );
