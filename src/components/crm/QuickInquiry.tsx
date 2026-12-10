@@ -10,12 +10,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { newFamilyId, useCrm } from "@/store/crmStore";
 import { useSession } from "@/lib/session";
 import { api } from "@/lib/api";
-import { addLogEntry, useInstitutionsList } from "@/lib/api/extras";
+import { addLogEntry, useInstitutionsList, useRecruiters } from "@/lib/api/extras";
 import { logActivity } from "@/lib/activityLog";
 import { onlyDigits } from "@/lib/validation";
 import {
   ALL_STAGES,
-  COMMUTE_SUGGESTIONS,
   Family,
   GRADE_LABEL,
   Grade,
@@ -51,8 +50,8 @@ const empty = {
   placementCommittee: "",
   diagnoses: "",
   welfareKnown: "",
-  commute: "",
   source: "phone",
+  recruiterId: "",
   followup: "",
 };
 type Form = typeof empty;
@@ -64,6 +63,8 @@ export const QuickInquiry = ({ open, onClose, onOpenFamily }: { open: boolean; o
   const { families, addFamily } = useCrm();
   const { profile, years, yearId, setYearId } = useSession();
   const { institutions } = useInstitutionsList();
+  const { recruiters } = useRecruiters();
+  const recruiterName = (id: string) => recruiters.find((r) => r.id === id)?.name ?? "";
   const [f, setF] = useState<Form>(empty);
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((s) => ({ ...s, [k]: v }));
@@ -125,7 +126,7 @@ export const QuickInquiry = ({ open, onClose, onOpenFamily }: { open: boolean; o
       `*ועדת השמה:* ${f.placementCommittee ? PLACEMENT_LABELS[f.placementCommittee] : ""}`,
       `*אבחונים:* ${f.diagnoses}`,
       `*מוכרים ברווחה:* ${f.welfareKnown ? WELFARE_LABELS[f.welfareKnown] : ""}`,
-      `*דרך הגעה:* ${f.commute}`,
+      `*דרך הגעה:* ${[INQUIRY_SOURCE_LABELS[f.source] ?? "", recruiterName(f.recruiterId)].filter(Boolean).join(" — ")}`,
     ].join("\n");
 
   const copy = async () => {
@@ -165,7 +166,7 @@ export const QuickInquiry = ({ open, onClose, onOpenFamily }: { open: boolean; o
         placementCommittee: f.placementCommittee || undefined,
         diagnoses: t(f.diagnoses),
         welfareKnown: f.welfareKnown || undefined,
-        commute: t(f.commute),
+        recruiterId: f.source === "recruiter" && f.recruiterId ? f.recruiterId : undefined,
         documents: {},
         stations: {},
       };
@@ -329,20 +330,21 @@ export const QuickInquiry = ({ open, onClose, onOpenFamily }: { open: boolean; o
               "מוכרים ברווחה",
               Object.entries(WELFARE_LABELS),
             )}
-            {text("commute", "דרך הגעה", { list: "qi-commute", placeholder: "הסעה / תחבורה ציבורית…" })}
-            <datalist id="qi-commute">
-              {COMMUTE_SUGGESTIONS.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             {pick(
               "source",
-              "איך שמעו עלינו",
+              "דרך הגעה",
               INQUIRY_SOURCE_PICK.map((k) => [k, INQUIRY_SOURCE_LABELS[k]]),
             )}
+            {f.source === "recruiter" &&
+              pick(
+                "recruiterId",
+                "איזה פעיל",
+                recruiters.filter((r) => r.is_active).map((r) => [r.id, r.name]),
+                recruiters.some((r) => r.is_active) ? "בחירה" : "אין פעילים ברשימה",
+              )}
             {text("followup", "לחזור אליהם בתאריך", { type: "date" })}
           </div>
           <p className="text-[11px] text-muted-foreground">נרשם ע״י {profile?.full_name || "—"}. השיחה נשמרת ביומן של התלמיד/ה.</p>

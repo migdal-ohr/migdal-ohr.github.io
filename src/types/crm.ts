@@ -121,14 +121,15 @@ export const OUTCOME_REASONS: Partial<Record<Outcome, string[]>> = {
 };
 
 /** How an inquiry reached us. The first part is offered in the quick-intake dialog; the form ones are set automatically. */
-export const INQUIRY_SOURCE_PICK = ["phone", "whatsapp", "walk_in", "recommendation", "event", "ad", "other"] as const;
+export const INQUIRY_SOURCE_PICK = ["recruiter", "recommendation", "phone", "whatsapp", "walk_in", "event", "ad", "other"] as const;
 export const INQUIRY_SOURCE_LABELS: Record<string, string> = {
   web_form: "מילאו טופס הרשמה",
   sibling_invite: "מילאו טופס בקישור אישי (אחים בדרך)",
-  phone: "שיחת טלפון",
+  recruiter: "דרך פעיל",
+  phone: "טלפון",
   whatsapp: "וואטסאפ",
   walk_in: "הגיע למשרד",
-  recommendation: "המלצה / חבר",
+  recommendation: "חבר / המלצה",
   event: "כנס / ערב הורים",
   ad: "פרסום",
   other: "אחר",
@@ -137,7 +138,6 @@ export const INQUIRY_SOURCE_LABELS: Record<string, string> = {
 /** Background questions of the inquiry card. */
 export const PLACEMENT_LABELS: Record<string, string> = { no: "לא", yes: "כן, עבר ועדת השמה", pending: "בתהליך" };
 export const WELFARE_LABELS: Record<string, string> = { no: "לא", yes: "כן, מוכרים ברווחה" };
-export const COMMUTE_SUGGESTIONS = ["הסעה", "תחבורה ציבורית", "ההורים מביאים", "פנימייה", "ברגל"];
 
 /** The background lines that have a value, ready to show. */
 export const backgroundRows = (f: Partial<Family>): [string, string][] =>
@@ -148,7 +148,6 @@ export const backgroundRows = (f: Partial<Family>): [string, string][] =>
       ["ועדת השמה", f.placementCommittee && (PLACEMENT_LABELS[f.placementCommittee] ?? f.placementCommittee)],
       ["אבחונים", f.diagnoses],
       ["מוכרים ברווחה", f.welfareKnown && (WELFARE_LABELS[f.welfareKnown] ?? f.welfareKnown)],
-      ["דרך הגעה למוסד", f.commute],
     ] as [string, string | undefined][]
   ).filter((r): r is [string, string] => !!r[1]);
 
@@ -165,6 +164,8 @@ export const sourceLabel = (f: { source?: string; inquirySource?: string }): str
     ? INQUIRY_SOURCE_LABELS[f.source as string]
     : f.source === "inquiry"
       ? `פנייה של מתעניין${f.inquirySource ? ` · ${INQUIRY_SOURCE_LABELS[f.inquirySource] ?? f.inquirySource}` : ""}`
+      : f.inquirySource
+        ? INQUIRY_SOURCE_LABELS[f.inquirySource] ?? f.inquirySource
       : f.source === "old_system" || f.source === "lovable_import"
         ? "הועבר מהמערכת הקודמת"
         : f.source || "הוזן במשרד";
@@ -182,7 +183,7 @@ export const DETAIL_KEYS = [
   "siblingsCount", "prevCity", "prevSchool", "prevSchoolSymbol", "prevGrade",
   "recruiterId", "outcome", "startDate", "endDate", "campStatus", "familyGroup",
   "outcomeReason", "outcomeNote", "outcomeAt", "outcomeBy", "inquirySource",
-  "medication", "allergies", "placementCommittee", "diagnoses", "welfareKnown", "commute",
+  "medication", "allergies", "placementCommittee", "diagnoses", "welfareKnown",
 ] as const;
 export type DetailKey = (typeof DETAIL_KEYS)[number];
 export type StudentDetails = Partial<Record<DetailKey, string | number | boolean | null>>;
@@ -390,7 +391,6 @@ export interface Family {
   placementCommittee?: string;
   diagnoses?: string;
   welfareKnown?: string;
-  commute?: string;
   startDate?: string;
   endDate?: string;
   campStatus?: string;

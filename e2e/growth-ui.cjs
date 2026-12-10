@@ -34,6 +34,12 @@ const KIDS = ['314159260', '271828188', '161803390', '141421354', '173205089', '
   }).select('id').single();
   if (oe) throw oe;
 
+  // a hesitating family that asked for a new date → at risk (no time-based timers needed)
+  const { error: re2 } = await sb.rpc('insert_students', { p_rows: [
+    { firstName: 'נחום', lastName: 'כהן-טסט', grade: 8, stage: 'persuasion', hesitationReason: 'מרחק', rsvpStatus: 'reschedule_requested', fatherPhone: '0507770003' },
+  ] });
+  if (re2) throw re2;
+
   const b = await chromium.launch();
   const errs = [];
   const ctx = await b.newContext({ viewport: { width: 1300, height: 950 }, locale: 'he-IL' }); const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message));

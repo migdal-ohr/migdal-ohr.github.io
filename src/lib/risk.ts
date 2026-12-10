@@ -33,6 +33,14 @@ const loadSignals = (yearId: string): Promise<Map<string, Signal>> => {
 };
 export const refreshRisk = () => cache.clear();
 
+/**
+ * Keeping-in-touch timers ("N days without contact", "still no meeting", "documents missing for N days")
+ * run only for students who entered the system from this moment on. Earlier students came from the old
+ * systems without a contact history, so their timers would only be noise.
+ */
+export const CONTACT_TRACKING_SINCE = "2026-12-10T12:55:00Z";
+export const contactTracked = (f: Pick<Family, "createdAt">) => !!f.createdAt && +new Date(f.createdAt) >= +new Date(CONTACT_TRACKING_SINCE);
+
 const DONE_OUTCOMES = new Set(["accepted", "studying", "rejected", "not_suitable", "left"]);
 const days = (iso?: string | null) => (iso ? Math.floor((Date.now() - +new Date(iso)) / 86_400_000) : null);
 const latest = (...xs: (string | null | undefined)[]) =>
@@ -44,12 +52,15 @@ export const computeRisk = (f: Family, s?: Signal): Risk | null => {
   const [lastLog, lastMeeting, nextMeeting, missed, lastActivity] = s ?? [null, null, null, 0, null];
   const reasons: string[] = [];
   let score = 0;
+  const timed = contactTracked(f);
 
   // last sign of life: a logged call/note, a meeting, or something the staff did on the card (bulk data fixes don't count)
   const touch = latest(lastLog, lastMeeting, lastActivity, f.createdAt);
   const quiet = days(touch);
   const quietText = (d: number) => (d > 180 ? "חודשים בלי קשר" : `${d} ימים בלי קשר`);
-  if (quiet !== null && quiet > 30) {
+  if (!timed) {
+    // no keeping-in-touch timers for students from before the tracking started
+  } else if (quiet !== null && quiet > 30) {
     score += 30; // on its own: "worth a look", not "high" — the old system kept no contact history
     reasons.push(quietText(quiet));
   } else if (quiet !== null && quiet > 14) {
@@ -67,7 +78,7 @@ export const computeRisk = (f: Family, s?: Signal): Risk | null => {
   }
 
   const still = days(latest(lastActivity, f.createdAt));
-  if (f.stage === "leads" && !nextMeeting && still !== null && still > 21) {
+  if (timed && f.stage === "leads" && !nextMeeting && still !== null && still > 21) {
     score += 10;
     reasons.push("עדיין בלי פגישה");
   }
@@ -82,7 +93,7 @@ export const computeRisk = (f: Family, s?: Signal): Risk | null => {
     score += 15;
     reasons.push(`סיבת היסוס: ${f.hesitationReason}`);
   }
-  if (f.stage === "documents" && still !== null && still > 14) {
+  if (timed && f.stage === "documents" && still !== null && still > 14) {
     const missing = getMissingDocuments(f).length;
     if (missing >= 3) {
       score += 15;

@@ -90,12 +90,15 @@ const LAST = 'ברק-טסט'; const PHONE = '0509998877';
     await dlg.getByRole('combobox', { name: 'ועדת השמה' }).click(); await p.getByRole('option', { name: 'בתהליך' }).click();
     await dlg.getByLabel('אבחונים').fill('הפרעת קשב');
     await dlg.getByRole('combobox', { name: 'מוכרים ברווחה' }).click(); await p.getByRole('option', { name: 'לא', exact: true }).click();
-    await dlg.getByLabel('דרך הגעה').fill('הסעה');
-    await dlg.getByRole('combobox', { name: 'איך שמעו עלינו' }).click(); await p.getByRole('option', { name: 'המלצה / חבר' }).click();
+    await dlg.getByRole('combobox', { name: 'דרך הגעה' }).click(); await p.getByRole('option', { name: 'דרך פעיל' }).click();
+    const askRec = await dlg.getByRole('combobox', { name: 'איזה פעיל' }).waitFor({ timeout: 5000 }).then(() => true, () => false);
+    if (!askRec) await dlg.screenshot({ path: S + '/inquiry-recruiter-fail.png' });
+    check(askRec, '"דרך פעיל" asks which recruiter (' + (await dlg.getByRole('combobox', { name: 'דרך הגעה' }).innerText()) + ')');
+    await dlg.getByRole('combobox', { name: 'דרך הגעה' }).click(); await p.getByRole('option', { name: 'חבר / המלצה' }).click();
     await dlg.getByLabel('לחזור אליהם בתאריך').fill('2026-12-20');
     await dlg.getByRole('button', { name: 'העתקה לוואטסאפ' }).click(); await p.waitForTimeout(300);
     const msg = await p.evaluate(() => navigator.clipboard.readText()).catch(() => '');
-    check(/^\*מתיבתא.*תשפ"ז\*/.test(msg) && /\*אלרגיות:\* בוטנים/.test(msg) && /\*ועדת השמה:\* בתהליך/.test(msg) && /\*דרך הגעה:\* הסעה/.test(msg), 'copy as the usual WhatsApp message');
+    check(/^\*מתיבתא.*תשפ"ז\*/.test(msg) && /\*אלרגיות:\* בוטנים/.test(msg) && /\*ועדת השמה:\* בתהליך/.test(msg) && /\*דרך הגעה:\* חבר \/ המלצה/.test(msg), 'copy as the usual WhatsApp message');
     await dlg.screenshot({ path: S + '/quick-inquiry.png' });
     await p.locator('[data-testid=quick-inquiry-save]').click();
     await dlg.waitFor({ state: 'hidden', timeout: 15000 });
@@ -105,8 +108,8 @@ const LAST = 'ברק-טסט'; const PHONE = '0509998877';
     check(st && st.stage === 'leads' && st.source === 'inquiry' && st.school_year_id === cur.id, `saved as "מתעניינים" this year (stage=${st?.stage}, source=${st?.source})`);
     check(st?.father_name === 'דוד' && st?.father_phone === PHONE && st?.mother_name === 'שרה' && st?.mother_phone === '0521110000' && st?.grade === 7 && st?.city === 'עפולה' && st?.track === 'metivta', 'both parents, phones, grade, city, institution saved');
     const d0 = st?.details ?? {};
-    check(d0.medication === 'ריטלין' && d0.allergies === 'בוטנים' && d0.placementCommittee === 'pending' && d0.diagnoses === 'הפרעת קשב' && d0.welfareKnown === 'no' && d0.commute === 'הסעה', 'health, welfare and commute saved');
-    check(d0.inquirySource === 'recommendation' && d0.gender === 'm' && /הסעות/.test(st?.notes ?? ''), 'how they heard of us, gender, notes saved');
+    check(d0.medication === 'ריטלין' && d0.allergies === 'בוטנים' && d0.placementCommittee === 'pending' && d0.diagnoses === 'הפרעת קשב' && d0.welfareKnown === 'no' && d0.commute === undefined, 'health and welfare saved');
+    check(d0.inquirySource === 'recommendation' && d0.gender === 'm' && /הסעות/.test(st?.notes ?? ''), '"דרך הגעה" (friend), gender, notes saved');
     const { data: log } = await sb.from('student_log').select('kind, summary, followup_on, participant').eq('student_id', st.id);
     check(log?.length === 1 && log[0].kind === 'call' && log[0].followup_on === '2026-12-20' && /הסעות/.test(log[0].summary), 'the call is in the student log with a follow-up date');
 
@@ -176,6 +179,33 @@ const LAST = 'ברק-טסט'; const PHONE = '0509998877';
     await fileBox.screenshot({ path: S + '/decision-dates.png' });
     const { data: st4 } = await sb.from('students').select('details').eq('id', st.id).single();
     check(st4.details.outcome === 'left' && st4.details.endDate === endVal && st4.details.startDate === '2026-09-01', 'left: leaving date saved, arrival date kept');
+
+    // ---- duplicates screen: merge one pair, mark another as "not duplicates"
+    await p.keyboard.press('Escape').catch(() => {});
+    const { error: fe2 } = await sb.rpc('insert_students', { p_rows: [
+      { firstName: 'דני', lastName: LAST, grade: 9, stage: 'leads', motherPhone: '0507770002' },
+      { firstName: 'דני', lastName: LAST, grade: 9, stage: 'leads', motherPhone: '0507770002' },
+    ] });
+    if (fe2) throw fe2;
+    await p.goto(BASE + '/#duplicates'); await p.locator('[data-testid=duplicates-view]').waitFor({ timeout: 30000 });
+    check(await p.getByRole('button', { name: /כרטיסים כפולים/ }).count() >= 1, 'side menu has "כרטיסים כפולים"');
+    const avi = p.locator('[data-testid=dup-group]', { hasText: `אבי ${LAST}` });
+    await avi.waitFor({ timeout: 20000 });
+    await avi.scrollIntoViewIfNeeded(); await avi.screenshot({ path: S + '/duplicates-group.png' });
+    const { data: avis } = await sb.from('students').select('id').eq('last_name', LAST).eq('first_name', 'אבי');
+    p.once('dialog', (dd) => dd.accept());
+    await avi.locator('[data-testid=dup-merge]').click();
+    await avi.waitFor({ state: 'detached', timeout: 20000 });
+    const { data: avis2 } = await sb.from('students').select('id, is_archived, details, father_phone').in('id', avis.map((a) => a.id));
+    const kept = avis2.filter((a) => !a.is_archived); const dropped = avis2.filter((a) => a.is_archived);
+    check(kept.length === 1 && dropped.length === 1 && dropped[0].details?.mergedInto === kept[0].id && kept[0].father_phone === '0507770001', 'merge keeps one card and archives the duplicate (linked to the kept card)');
+    const dani = p.locator('[data-testid=dup-group]', { hasText: `דני ${LAST}` });
+    await dani.locator('[data-testid=dup-dismiss]').click();
+    await dani.waitFor({ state: 'detached', timeout: 20000 });
+    const { data: danis } = await sb.from('students').select('id').eq('last_name', LAST).eq('first_name', 'דני');
+    const { data: dis } = await sb.from('duplicate_dismissals').select('a').in('a', danis.map((x) => x.id));
+    check(dis?.length === 1, '"לא כפולים" is remembered');
+    await p.screenshot({ path: S + '/duplicates-view.png' });
 
     check(errs.length === 0, 'no page errors ' + errs.join(' | '));
   } catch (e) {

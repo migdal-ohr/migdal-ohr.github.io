@@ -482,7 +482,7 @@ export const StudentForm = ({ open, onClose, family, onOpenFamily, prefill }: Pr
           </div>
           <StudentExtraFields d={details} setD={setD} birthDate={birthDate} setBirthDate={setBirthDate} />
           <div className="rounded-xl border p-4 space-y-3">
-            <div className="font-semibold text-sm">בריאות, רווחה והגעה</div>
+            <div className="font-semibold text-sm">בריאות, רווחה ודרך הגעה</div>
             <BackgroundFields d={details} setD={setD} />
           </div>
           </div>

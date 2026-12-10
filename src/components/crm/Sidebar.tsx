@@ -20,7 +20,9 @@ import {
   Gavel,
   Heart,
   PhoneIncoming,
+  Copy,
 } from "lucide-react";
+import { useDuplicateGroups } from "@/lib/duplicates";
 import { usePrincipalBadge } from "@/components/crm/principal/Principal";
 import { useOpenRequestsCount } from "@/lib/requests";
 import { useSession } from "@/lib/session";
@@ -33,7 +35,7 @@ import { useCrm } from "@/store/crmStore";
 import { api } from "@/lib/api";
 import { hebrewYear, isSameDay } from "@/lib/dates";
 
-export type View = "dashboard" | "students" | "kanban" | "calendar" | "potentials" | "persuasion" | "siblings" | "stats" | "archive" | "principal" | "requests" | "admin";
+export type View = "dashboard" | "students" | "kanban" | "calendar" | "potentials" | "persuasion" | "siblings" | "duplicates" | "stats" | "archive" | "principal" | "requests" | "admin";
 
 interface Props {
   view: View;
@@ -50,6 +52,7 @@ const items: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "persuasion", label: "תלמידים לשכנוע", icon: HeartHandshake },
   { id: "siblings", label: "אחים בדרך", icon: Heart },
   { id: "potentials", label: "סריקת ספח", icon: ScanLine },
+  { id: "duplicates", label: "כרטיסים כפולים", icon: Copy },
   { id: "stats", label: "סטטיסטיקות", icon: BarChart3 },
   { id: "archive", label: "ארכיון", icon: Archive },
   { id: "principal", label: "החלטות מנהל", icon: Gavel },
@@ -84,9 +87,12 @@ export const SidebarContent = ({ view, onChange, onNavigate, onOpenSearch }: Pro
   const online = useOnline();
   const openRequests = useOpenRequestsCount(can, profile?.user_id);
   const principalCount = usePrincipalBadge();
+  const dupCount = useDuplicateGroups().length;
   const visibleItems = items.filter((it) =>
     can.principalOnly
       ? it.id === "principal"
+      : it.id === "duplicates"
+        ? can.edit && (dupCount > 0 || view === "duplicates")
       : it.id === "admin"
         ? can.manageYears || can.manageUsers || can.lists || can.settings || can.audit
         : it.id === "principal"
@@ -151,7 +157,7 @@ export const SidebarContent = ({ view, onChange, onNavigate, onOpenSearch }: Pro
         {visibleItems.map((it) => {
           const Icon = it.icon;
           const active = view === it.id;
-          const count = it.id === "requests" ? openRequests || undefined : it.id === "principal" ? principalCount || undefined : counts[it.id];
+          const count = it.id === "requests" ? openRequests || undefined : it.id === "principal" ? principalCount || undefined : it.id === "duplicates" ? dupCount || undefined : counts[it.id];
           return (
             <button
               key={it.id}

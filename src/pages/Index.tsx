@@ -49,6 +49,7 @@ const RequestsView = lazy(() =>
   })),
 );
 const SiblingsCampaign = lazy(() => import("@/components/crm/SiblingsCampaign").then((m) => ({ default: m.SiblingsCampaign })));
+const DuplicatesView = lazy(() => import("@/components/crm/DuplicatesView").then((m) => ({ default: m.DuplicatesView })));
 const StatsView = lazy(() => import("@/components/crm/StatsView").then((m) => ({ default: m.StatsView })));
 import { FamilyProfile } from "@/components/crm/FamilyProfile";
 import { StudentForm } from "@/components/crm/StudentForm";
@@ -61,7 +62,7 @@ import { RsvpToastListener } from "@/components/crm/RsvpToastListener";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 
-const VIEWS: View[] = ["dashboard", "students", "kanban", "calendar", "persuasion", "siblings", "potentials", "stats", "archive", "principal", "requests", "admin"];
+const VIEWS: View[] = ["dashboard", "students", "kanban", "calendar", "persuasion", "siblings", "duplicates", "potentials", "stats", "archive", "principal", "requests", "admin"];
 
 /** Keep the current screen in the URL hash so refresh / back button work. */
 const viewFromHash = (): View => {
@@ -265,6 +266,7 @@ const Shell = () => {
                   {shownView === "calendar" && <CalendarView onOpenFamily={openFamily} />}
                   {shownView === "persuasion" && <PersuasionView onOpenFamily={openFamily} />}
                   {shownView === "siblings" && <SiblingsCampaign onOpenFamily={openFamily} onAddSibling={openCreateWith} />}
+                  {shownView === "duplicates" && <DuplicatesView onOpenFamily={openFamily} />}
                   {shownView === "potentials" && <PotentialsView onOpenFamily={openFamily} />}
                   {shownView === "stats" && <StatsView onOpenFamily={openFamily} />}
                   {shownView === "archive" && <ArchiveView onOpenFamily={openFamily} />}

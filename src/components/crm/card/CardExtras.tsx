@@ -169,7 +169,7 @@ export const FullDetailsSection = ({ family, open }: { family: Family; open?: bo
           <Row label="תאריך הגעה למוסד" value={fmtDate(family.startDate)} />
           <Row label="תאריך עזיבה" value={fmtDate(family.endDate)} />
           <Row label="קייטנה" value={family.campStatus && CAMP_LABELS[family.campStatus]} />
-          <Row label="איך הגיע אלינו" value={sourceLabel(family)} />
+          <Row label="דרך הגעה" value={sourceLabel(family)} />
           <Row label="נכנס למערכת (פנייה ראשונה)" value={fmtDate(family.createdAt)} />
         </div>
       </div>

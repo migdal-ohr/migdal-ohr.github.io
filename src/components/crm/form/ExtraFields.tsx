@@ -9,10 +9,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { toast } from "sonner";
 import {
   CAMP_LABELS,
-  COMMUTE_SUGGESTIONS,
   GENDER_LABELS,
   PLACEMENT_LABELS,
   WELFARE_LABELS,
+  INQUIRY_SOURCE_LABELS,
+  INQUIRY_SOURCE_PICK,
   HMO_LABELS,
   OUTCOME_LABELS,
   OUTCOME_ORDER,
@@ -135,13 +136,8 @@ export const BackgroundFields = ({ d, setD }: { d: DetailsState; setD: SetD }) =
     <F label="מוכרים ברווחה">
       <Pick d={d} setD={setD} k="welfareKnown" options={WELFARE_LABELS} />
     </F>
-    <F label="דרך הגעה למוסד">
-      <Txt d={d} setD={setD} k="commute" list="commute-options" placeholder="הסעה / תחבורה ציבורית…" />
-      <datalist id="commute-options">
-        {COMMUTE_SUGGESTIONS.map((c) => (
-          <option key={c} value={c} />
-        ))}
-      </datalist>
+    <F label="דרך הגעה">
+      <Pick d={d} setD={setD} k="inquirySource" options={Object.fromEntries(INQUIRY_SOURCE_PICK.map((k) => [k, INQUIRY_SOURCE_LABELS[k]]))} />
     </F>
   </div>
 );

@@ -225,3 +225,28 @@ describe("Hebrew numerals", () => {
     expect(s).toMatch(/^[א-ת״׳]+ ב[א-ת]+ תשפ״ז$/);
   });
 });
+
+import { vi } from "vitest";
+import { computeRisk, contactTracked, CONTACT_TRACKING_SINCE } from "@/lib/risk";
+describe("keeping-in-touch timers only for students added after tracking started", () => {
+  const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
+  it("an older student gets no 'days without contact' / 'still no meeting'", () => {
+    const r = computeRisk(fam({ stage: "leads", createdAt: "2026-01-01T00:00:00Z" }), [null, null, null, 0, daysAgo(60)]);
+    expect(r?.reasons.some((x) => /בלי קשר|עדיין בלי פגישה/.test(x))).toBe(false);
+  });
+  it("a student added after the start is tracked", () => {
+    const after = new Date(+new Date(CONTACT_TRACKING_SINCE) + 1000).toISOString();
+    expect(contactTracked({ createdAt: after })).toBe(true);
+    expect(contactTracked({ createdAt: "2026-12-09T00:00:00Z" })).toBe(false);
+    // 40 quiet days, judged as if today were 60 days after the start
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(+new Date(CONTACT_TRACKING_SINCE) + 60 * 86_400_000));
+    const r = computeRisk(fam({ stage: "leads", createdAt: after }), [daysAgo(40), null, null, 0, daysAgo(40)]);
+    vi.useRealTimers();
+    expect(r?.reasons.some((x) => /בלי קשר/.test(x))).toBe(true);
+  });
+  it("other signals still count for older students", () => {
+    const r = computeRisk(fam({ stage: "persuasion", rsvpStatus: "reschedule_requested", createdAt: "2026-01-01T00:00:00Z" }), undefined);
+    expect(r?.reasons).toContain("ביקשו מועד חדש ועוד לא נקבע");
+  });
+});
