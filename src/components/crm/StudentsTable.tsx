@@ -19,7 +19,9 @@ import {
   getRequiredDocuments,
   stationsDoneCount,
   STATION_ORDER,
+  filledForm,
 } from "@/types/crm";
+import { FormBadge } from "@/components/crm/FormBadge";
 import { SearchBar, matchesSearch, matchesTrack } from "./SearchBar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -108,6 +110,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
   const [recruiter, setRecruiter] = useState<string>(saved.recruiter ?? "all");
   const [sib, setSib] = useState<string>(saved.sib ?? "all");
   const [risk, setRisk] = useState<string>(saved.risk ?? "all");
+  const [origin, setOrigin] = useState<string>(saved.origin ?? "all");
   const riskMap = useRisk();
   const familySizes = useFamilySizes();
   const siblingsOf = useCallback((f: Family) => (f.familyGroup ? Math.max(0, (familySizes.get(f.familyGroup) ?? 1) - 1) : 0), [familySizes]);
@@ -155,6 +158,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
           recruiter,
           sib,
           risk,
+          origin,
           showArchived,
           sortKey,
           sortDir,
@@ -164,7 +168,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
     } catch {
       /* ignore */
     }
-  }, [search, track, stage, grade, city, docs, meeting, rsvp, outcome, recruiter, sib, risk, showArchived, sortKey, sortDir, pageSize]);
+  }, [search, track, stage, grade, city, docs, meeting, rsvp, outcome, recruiter, sib, risk, origin, showArchived, sortKey, sortDir, pageSize]);
 
   const source = showArchived ? archivedFamilies : families;
 
@@ -204,6 +208,9 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
         if (risk === "high" && lv !== "high") return false;
         if (risk === "medium" && lv !== "high" && lv !== "medium") return false;
       }
+      if (origin === "form" && !filledForm(f)) return false;
+      if (origin === "inquiry" && f.source !== "inquiry") return false;
+      if (origin === "office" && (filledForm(f) || f.source === "inquiry")) return false;
       const ds = docStats.get(f.id)!;
       if (docs === "missing" && ds.done >= ds.total) return false;
       if (docs === "complete" && ds.done < ds.total) return false;
@@ -218,7 +225,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
       }
       return true;
     });
-  }, [source, search, track, stage, grade, city, rsvp, outcome, recruiter, sib, siblingsOf, risk, riskMap, docs, meeting, docStats, getAppointment]);
+  }, [source, search, track, stage, grade, city, rsvp, outcome, recruiter, sib, siblingsOf, risk, riskMap, origin, docs, meeting, docStats, getAppointment]);
 
   const sorted = useMemo(() => {
     const dir = sortDir === "asc" ? 1 : -1;
@@ -281,7 +288,8 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
     (meeting !== "all" ? 1 : 0) +
     (rsvp !== "all" ? 1 : 0) +
     (sib !== "all" ? 1 : 0) +
-    (risk !== "all" ? 1 : 0);
+    (risk !== "all" ? 1 : 0) +
+    (origin !== "all" ? 1 : 0);
 
   const clearFilters = () => {
     setSearch("");
@@ -294,6 +302,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
     setRsvp("all");
     setSib("all");
     setRisk("all");
+    setOrigin("all");
   };
 
   const toggleSort = (k: SortKey) => {
@@ -424,6 +433,16 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
             options={[
               ["high", "סיכון גבוה"],
               ["medium", "סיכון בינוני ומעלה"],
+            ]}
+          />
+          <FilterSelect
+            value={origin}
+            onChange={setOrigin}
+            label="איך הגיע"
+            options={[
+              ["form", "מילאו טופס הרשמה"],
+              ["inquiry", "פנייה (התקשרו / הגיעו)"],
+              ["office", "הוזן במשרד / מערכת קודמת"],
             ]}
           />
           <FilterSelect value={city} onChange={setCity} label="עיר" options={cities.map(([c, n]) => [c, `${c} (${n})`])} />
@@ -565,6 +584,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
                 <div className="p-2.5">
                   <div className="font-semibold text-sm truncate group-hover:text-primary flex items-center gap-1">
                     <span className="truncate">{f.studentName}</span>
+                    {filledForm(f) && <FormBadge />}
                     {siblingsOf(f) > 0 && <SiblingBadge n={siblingsOf(f)} />}
                     <RiskBadge r={riskMap.get(f.id)} />
                   </div>
@@ -655,6 +675,7 @@ export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => 
                           <div className="min-w-0">
                             <div className="font-semibold whitespace-nowrap flex items-center gap-1.5">
                               {f.studentName}
+                              {filledForm(f) && <FormBadge />}
                               <RiskBadge r={riskMap.get(f.id)} />
                             </div>
                             <div className="text-xs text-muted-foreground flex items-center gap-1.5 max-w-[240px]">

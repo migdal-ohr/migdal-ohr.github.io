@@ -255,7 +255,7 @@ export const RegistrationExtraFields = ({ d, setD }: { d: DetailsState; setD: Se
               </SelectContent>
             </Select>
           </F>
-          <F label="תאריך כניסה למוסד">
+          <F label="תאריך הגעה למוסד">
             <div className="flex gap-1">
               <Input type="date" value={(d.startDate as string) ?? ""} onChange={(e) => setD("startDate", e.target.value)} disabled={!can.status} />
               <Button type="button" size="sm" variant="outline" onClick={() => setD("startDate", today())} disabled={!can.status}>
@@ -263,7 +263,7 @@ export const RegistrationExtraFields = ({ d, setD }: { d: DetailsState; setD: Se
               </Button>
             </div>
           </F>
-          <F label="תאריך יציאה">
+          <F label="תאריך עזיבה">
             <div className="flex gap-1">
               <Input type="date" value={(d.endDate as string) ?? ""} onChange={(e) => setD("endDate", e.target.value)} disabled={!can.status} />
               <Button type="button" size="sm" variant="outline" onClick={() => setD("endDate", today())} disabled={!can.status}>

@@ -37,7 +37,6 @@ import {
   GENDER_LABELS,
   GRADE_LABEL,
   HMO_LABELS,
-  INQUIRY_SOURCE_LABELS,
   OUTCOME_BADGE,
   OUTCOME_LABELS,
   Outcome,
@@ -48,6 +47,7 @@ import {
   STATION_ORDER,
   getDocsCatalog,
   getRequiredDocuments,
+  sourceLabel,
 } from "@/types/crm";
 
 const fmtDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("he-IL") : "");
@@ -322,12 +322,12 @@ export const StudentFile = ({ familyId, onBack }: { familyId: string; onBack: ()
               <Field label="שלב" value={STAGE_LABELS[f.stage]} />
               <Field label="החלטה" value={OUTCOME_LABELS[outcome]} />
               <Field label="סיבת ההחלטה" value={[f.outcomeReason, f.outcomeNote].filter(Boolean).join(" — ")} />
-              <Field label="תאריך כניסה" value={fmtDate(f.startDate)} />
-              <Field label="תאריך יציאה" value={fmtDate(f.endDate)} />
+              <Field label="תאריך הגעה למוסד" value={fmtDate(f.startDate)} />
+              <Field label="תאריך עזיבה" value={fmtDate(f.endDate)} />
               <Field label="הרישום בוצע ע״י פעיל" value={recruiters.find((r) => r.id === f.recruiterId)?.name} />
               <Field label="קייטנה" value={f.campStatus && CAMP_LABELS[f.campStatus]} />
-              <Field label="מקור" value={f.source === "web_form" ? "טופס הרשמה באתר" : f.source === "sibling_invite" ? "קישור אישי למשפחה (אחים בדרך)" : f.source === "inquiry" ? `פנייה של מתעניין${f.inquirySource ? ` · ${INQUIRY_SOURCE_LABELS[f.inquirySource] ?? f.inquirySource}` : ""}` : f.source ? f.source : "הוזן במשרד"} />
-              <Field label="נכנס למערכת" value={fmtDate(f.createdAt)} />
+              <Field label="מקור" value={sourceLabel(f)} />
+              <Field label="נכנס למערכת (פנייה ראשונה)" value={fmtDate(f.createdAt)} />
             </Grid>
           </>
         ),

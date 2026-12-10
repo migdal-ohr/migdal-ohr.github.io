@@ -19,12 +19,32 @@ const LAST = 'ברק-טסט'; const PHONE = '0509998877';
   };
   await cleanup();
 
+  // ---- parents filled the registration form → counted as מתעניינים
+  const anon = createClient(process.env.VITE_SUPABASE_URL || 'https://uibnnfcneqlpghinljpz.supabase.co', process.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_0lAO8fG6IwtB4I1Ojq3LHQ_2sSD8cHX', { auth: { persistSession: false } });
+  const { data: reg, error: re } = await anon.rpc('public_register', { p: { firstName: 'רפאל', lastName: LAST, grade: 7, fatherName: 'משה', fatherPhone: '0501234999', registrationTrack: 'metivta', city: 'עפולה' } });
+  if (re) throw re;
+  const { data: web } = await sb.from('students').select('id, stage, source, details').eq('last_name', LAST).eq('first_name', 'רפאל').single();
+  check(reg === 'ok' && web?.stage === 'leads' && web?.source === 'web_form' && web?.details?.inquirySource === 'web_form', 'form registration saved as "מתעניינים" (web form)');
+  const { data: webLog } = await sb.from('activity_logs').select('description').eq('student_id', web.id);
+  check((webLog ?? []).some((l) => l.description.startsWith('מתעניין חדש מילא טופס הרשמה')), 'notification says "מתעניין חדש מילא טופס"');
+
   const b = await chromium.launch();
   const errs = [];
   const ctx = await b.newContext({ viewport: { width: 1300, height: 950 }, locale: 'he-IL' }); const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message));
   try {
     await p.goto(BASE + '/auth'); await p.getByLabel('אימייל').fill('e2e-admin@test.local'); await p.getByLabel('סיסמה').fill(process.env.E2E_PW);
     await p.getByRole('button', { name: 'כניסה' }).click(); await p.getByRole('heading', { name: 'המשימות להיום' }).waitFor({ timeout: 30000 });
+
+    // ---- list: "how they came" filter + "מילא טופס" badge
+    await p.getByRole('button', { name: 'רשימת תלמידים' }).first().click();
+    await p.getByRole('button', { name: 'רשימה' }).click();
+    await p.getByRole('button', { name: /סינון/ }).click();
+    await p.getByRole('combobox', { name: 'איך הגיע' }).click(); await p.getByRole('option', { name: 'מילאו טופס הרשמה' }).click();
+    await p.getByLabel('חיפוש', { exact: true }).fill(LAST); await p.waitForTimeout(800);
+    const formRows = p.locator('tbody tr');
+    check((await formRows.count()) === 1 && (await formRows.first().locator('[data-testid=form-badge]').count()) === 1, 'filter "מילאו טופס" shows the form registrant with the badge');
+    await p.getByRole('button', { name: /נקה/ }).first().click().catch(() => {});
+    await p.getByLabel('חיפוש', { exact: true }).fill('');
 
     // ---- quick inquiry from the side menu
     await p.locator('[data-testid=sidebar-new-inquiry]').click();
@@ -42,7 +62,7 @@ const LAST = 'ברק-טסט'; const PHONE = '0509998877';
     await dlg.waitFor({ state: 'hidden', timeout: 15000 });
     await p.waitForTimeout(1500);
 
-    const { data: st } = await sb.from('students').select('id, stage, source, father_name, father_phone, grade, city, details').eq('last_name', LAST).single();
+    const { data: st } = await sb.from('students').select('id, stage, source, father_name, father_phone, grade, city, details').eq('last_name', LAST).eq('first_name', 'יוסי').single();
     check(st && st.stage === 'leads' && st.source === 'inquiry', `saved as "מתעניינים" (stage=${st?.stage}, source=${st?.source})`);
     check(st?.father_name === 'דוד' && st?.father_phone === PHONE && st?.grade === 7 && st?.city === 'עפולה', 'parent, phone, grade, city saved');
     check(st?.details?.inquirySource === 'recommendation' && st?.details?.gender === 'm', 'how they reached us + gender saved');
@@ -84,10 +104,24 @@ const LAST = 'ברק-טסט'; const PHONE = '0509998877';
     const accChip = await fileBox.getByRole('button', { name: 'עבר ראיון ומבחן' }).waitFor({ timeout: 5000 }).then(() => true, () => false);
     check(accChip && (await fileBox.getByRole('button', { name: 'רמה לימודית' }).count()) === 0, 'reasons for "accepted" offered (rejection reasons gone)');
     await fileBox.getByRole('button', { name: 'עבר ראיון ומבחן' }).click();
+    await fileBox.getByLabel('תאריך הגעה למוסד').fill('2026-09-01');
     await fileBox.locator('[data-testid=decision-save]').click(); await p.waitForTimeout(1500);
+    const dates = await fileBox.locator('[data-testid=decision-dates]').innerText();
+    check(/הגעה למוסד\s*1\.9\.2026/.test(dates) && /נכנס למערכת/.test(dates) && /עזיבה\s*—/.test(dates), 'arrival date shown next to the system-entry date: ' + dates.replace(/\s+/g, ' '));
     const { data: st3 } = await sb.from('students').select('details').eq('id', st.id).single();
-    check(st3.details.outcome === 'accepted' && st3.details.outcomeReason === 'עבר ראיון ומבחן', 'decision updated from the file');
+    check(st3.details.outcome === 'accepted' && st3.details.outcomeReason === 'עבר ראיון ומבחן' && st3.details.startDate === '2026-09-01', 'decision + arrival date updated from the file');
     await p.screenshot({ path: S + '/decision-file.png' });
+
+    // ---- left: leaving date filled with today automatically
+    await fileBox.locator('[data-testid=decision-edit]').click();
+    await fileBox.getByRole('combobox', { name: 'החלטה' }).click(); await p.getByRole('option', { name: 'עזב' }).click();
+    const endVal = await fileBox.getByLabel('תאריך עזיבה').inputValue();
+    check(/^\d{4}-\d{2}-\d{2}$/.test(endVal), 'choosing "עזב" fills the leaving date (' + endVal + ')');
+    await fileBox.getByRole('button', { name: 'עבר למוסד אחר' }).click();
+    await fileBox.locator('[data-testid=decision-save]').click(); await p.waitForTimeout(1500);
+    await fileBox.screenshot({ path: S + '/decision-dates.png' });
+    const { data: st4 } = await sb.from('students').select('details').eq('id', st.id).single();
+    check(st4.details.outcome === 'left' && st4.details.endDate === endVal && st4.details.startDate === '2026-09-01', 'left: leaving date saved, arrival date kept');
 
     check(errs.length === 0, 'no page errors ' + errs.join(' | '));
   } catch (e) {

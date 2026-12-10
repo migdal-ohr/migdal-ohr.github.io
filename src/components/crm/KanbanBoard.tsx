@@ -12,7 +12,9 @@ import {
   REGISTRATION_TRACK_LABELS,
   REGISTRATION_TRACK_BADGE,
   RegistrationTrack,
+  filledForm,
 } from "@/types/crm";
+import { FormBadge } from "@/components/crm/FormBadge";
 import {
   Phone,
   FileWarning,
@@ -350,7 +352,10 @@ const FamilyCard = memo(
           <GripVertical size={16} className="text-muted-foreground/40 mt-0.5 group-hover:text-muted-foreground transition-colors hidden md:block" />
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="font-semibold truncate">{family.studentName}</h4>
+              <h4 className="font-semibold truncate flex items-center gap-1.5">
+                <span className="truncate">{family.studentName}</span>
+                {filledForm(family) && <FormBadge />}
+              </h4>
               <span className="text-[10px] font-bold bg-primary-soft text-primary px-2 py-0.5 rounded-md shrink-0">{GRADE_LABEL[family.grade]}</span>
             </div>
             <div className="mt-1.5 flex flex-wrap gap-1">

@@ -120,8 +120,11 @@ export const OUTCOME_REASONS: Partial<Record<Outcome, string[]>> = {
   left: ["עבר למוסד אחר", "מעבר דירה", "חוסר שביעות רצון", "סיבות כלכליות", "הוצא מהמוסד"],
 };
 
-/** How an inquiry reached us (quick intake of a phone call). */
+/** How an inquiry reached us. The first part is offered in the quick-intake dialog; the form ones are set automatically. */
+export const INQUIRY_SOURCE_PICK = ["phone", "whatsapp", "walk_in", "recommendation", "event", "ad", "other"] as const;
 export const INQUIRY_SOURCE_LABELS: Record<string, string> = {
+  web_form: "מילאו טופס הרשמה",
+  sibling_invite: "מילאו טופס בקישור אישי (אחים בדרך)",
   phone: "שיחת טלפון",
   whatsapp: "וואטסאפ",
   walk_in: "הגיע למשרד",
@@ -130,6 +133,19 @@ export const INQUIRY_SOURCE_LABELS: Record<string, string> = {
   ad: "פרסום",
   other: "אחר",
 };
+
+/** Filled the parents' form themselves (web form / personal link). */
+export const filledForm = (f: { source?: string }) => f.source === "web_form" || f.source === "sibling_invite";
+
+/** Where the student came from, in words. */
+export const sourceLabel = (f: { source?: string; inquirySource?: string }): string =>
+  filledForm(f)
+    ? INQUIRY_SOURCE_LABELS[f.source as string]
+    : f.source === "inquiry"
+      ? `פנייה של מתעניין${f.inquirySource ? ` · ${INQUIRY_SOURCE_LABELS[f.inquirySource] ?? f.inquirySource}` : ""}`
+      : f.source === "old_system" || f.source === "lovable_import"
+        ? "הועבר מהמערכת הקודמת"
+        : f.source || "הוזן במשרד";
 
 export const HMO_LABELS: Record<string, string> = { clalit: "כללית", maccabi: "מכבי", meuhedet: "מאוחדת", leumit: "לאומית" };
 export const RELIGIOUS_LABELS: Record<string, string> = { haredi: "חרדי", dati_leumi: "דתי לאומי", mitchazek: "מתחזק", lo_dati: "לא דתי" };

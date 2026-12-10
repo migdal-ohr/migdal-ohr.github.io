@@ -12,7 +12,7 @@ import { useSession } from "@/lib/session";
 import { addLogEntry, useInstitutionsList } from "@/lib/api/extras";
 import { logActivity } from "@/lib/activityLog";
 import { onlyDigits } from "@/lib/validation";
-import { Family, GRADE_LABEL, Grade, INQUIRY_SOURCE_LABELS, RegistrationTrack } from "@/types/crm";
+import { Family, GRADE_LABEL, Grade, INQUIRY_SOURCE_LABELS, INQUIRY_SOURCE_PICK, RegistrationTrack } from "@/types/crm";
 
 /** Fired by any "new inquiry" button; Index opens the dialog. */
 export const openQuickInquiry = () => window.dispatchEvent(new CustomEvent("crm:new-inquiry"));
@@ -205,9 +205,9 @@ export const QuickInquiry = ({ open, onClose, onOpenFamily }: { open: boolean; o
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {Object.entries(INQUIRY_SOURCE_LABELS).map(([k, v]) => (
+                  {INQUIRY_SOURCE_PICK.map((k) => (
                     <SelectItem key={k} value={k}>
-                      {v}
+                      {INQUIRY_SOURCE_LABELS[k]}
                     </SelectItem>
                   ))}
                 </SelectContent>

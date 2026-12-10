@@ -34,7 +34,7 @@ import {
   HMO_LABELS,
   OUTCOME_BADGE,
   OUTCOME_LABELS,
-  INQUIRY_SOURCE_LABELS,
+  sourceLabel,
   Outcome,
   RELIGIOUS_LABELS,
   STATION_LABELS,
@@ -162,11 +162,11 @@ export const FullDetailsSection = ({ family, open }: { family: Family; open?: bo
           <Row label="פעיל מגייס" value={recruiter} />
           <Row label="החלטה" value={family.outcome && OUTCOME_LABELS[family.outcome]} />
           <Row label="סיבת ההחלטה" value={family.outcomeReason} />
-          <Row label="תאריך כניסה למוסד" value={fmtDate(family.startDate)} />
-          <Row label="תאריך יציאה" value={fmtDate(family.endDate)} />
+          <Row label="תאריך הגעה למוסד" value={fmtDate(family.startDate)} />
+          <Row label="תאריך עזיבה" value={fmtDate(family.endDate)} />
           <Row label="קייטנה" value={family.campStatus && CAMP_LABELS[family.campStatus]} />
-          <Row label="איך הגיע אלינו" value={family.inquirySource && (INQUIRY_SOURCE_LABELS[family.inquirySource] ?? family.inquirySource)} />
-          <Row label="נכנס למערכת" value={fmtDate(family.createdAt)} />
+          <Row label="איך הגיע אלינו" value={sourceLabel(family)} />
+          <Row label="נכנס למערכת (פנייה ראשונה)" value={fmtDate(family.createdAt)} />
         </div>
       </div>
     </SectionToggle>
