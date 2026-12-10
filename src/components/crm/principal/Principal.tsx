@@ -247,6 +247,10 @@ export const PrincipalView = ({ onOpenFamily, onOpenFile }: { onOpenFamily: (id:
     try {
       await updateFamily(r.student_id, {
         outcome: r.decision === "accept" ? "accepted" : "rejected",
+        outcomeReason: "החלטת מנהל",
+        outcomeNote: r.summary || undefined,
+        outcomeAt: r.decided_at || new Date().toISOString(),
+        outcomeBy: r.decided_by_name || undefined,
       });
       if (!r.seen_at) await markReviewSeen(r.id);
       toast.success(`עודכן בכרטיס: ${r.decision === "accept" ? "התקבל" : "לא התקבל"}`);

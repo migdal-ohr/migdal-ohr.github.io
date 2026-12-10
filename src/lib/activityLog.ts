@@ -17,7 +17,9 @@ export type ActivityActionType =
   | "document_uploaded"
   | "forms_printed"
   | "whatsapp_round"
-  | "sibling_campaign";
+  | "sibling_campaign"
+  | "outcome_set"
+  | "inquiry_added";
 
 export interface ActivityLog {
   id: string;

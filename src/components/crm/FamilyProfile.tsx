@@ -33,6 +33,7 @@ import { useFamilySizes } from "@/lib/family";
 import { useRisk, RISK_LABEL } from "@/lib/risk";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PrincipalCardSection } from "@/components/crm/principal/Principal";
+import { DecisionBox } from "@/components/crm/card/DecisionBox";
 import { FormsDialog } from "@/components/crm/forms/FormsDialog";
 import { OutcomeChip, TourChip, FullDetailsSection, EventsSection, LogSection, SiblingsSection } from "@/components/crm/card/CardExtras";
 import { formatPhone, buildRemindDocsMessage, buildMeetingReminderMessage, buildRsvpUrl } from "@/lib/whatsapp";
@@ -414,6 +415,7 @@ export const FamilyProfile = ({ familyId, onClose, onEdit, onOpenFamily, onAddSi
                   </ul>
                 </section>
 
+                <DecisionBox family={family} />
                 <PrincipalCardSection family={family} />
               </TabsContent>
               <TabsContent value="docs" className="mt-0 space-y-4">

@@ -1,3 +1,4 @@
+import { openQuickInquiry } from "@/components/crm/QuickInquiry";
 import { useMemo } from "react";
 import { Logo } from "@/components/Logo";
 import {
@@ -18,6 +19,7 @@ import {
   Inbox,
   Gavel,
   Heart,
+  PhoneIncoming,
 } from "lucide-react";
 import { usePrincipalBadge } from "@/components/crm/principal/Principal";
 import { useOpenRequestsCount } from "@/lib/requests";
@@ -129,6 +131,20 @@ export const SidebarContent = ({ view, onChange, onNavigate, onOpenSearch }: Pro
           <kbd className="text-[10px] border rounded px-1 bg-card" dir="ltr">
             Ctrl K
           </kbd>
+        </button>
+      )}
+      {can.add && !can.principalOnly && (
+        <button
+          type="button"
+          data-testid="sidebar-new-inquiry"
+          onClick={() => {
+            openQuickInquiry();
+            onNavigate?.();
+          }}
+          className="mx-3 mt-2 flex items-center gap-2 px-3 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 shadow-soft"
+        >
+          <PhoneIncoming size={16} />
+          <span className="flex-1 text-right">מתעניין חדש</span>
         </button>
       )}
       <nav className="p-3 flex-1 space-y-1 overflow-y-auto">

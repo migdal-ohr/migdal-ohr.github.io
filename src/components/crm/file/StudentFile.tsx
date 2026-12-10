@@ -24,6 +24,7 @@ import { useFamilyById } from "@/lib/api/studentFile";
 import { useRecruiters, useStudentEvents, useStudentLog } from "@/lib/api/extras";
 import { StudentAvatar } from "@/components/crm/StudentAvatar";
 import { PrincipalCardSection } from "@/components/crm/principal/Principal";
+import { DecisionBox } from "@/components/crm/card/DecisionBox";
 import { DocViewer } from "./DocViewer";
 import { FormsDialog } from "@/components/crm/forms/FormsDialog";
 import { hebrewDate } from "@/lib/dates";
@@ -36,6 +37,7 @@ import {
   GENDER_LABELS,
   GRADE_LABEL,
   HMO_LABELS,
+  INQUIRY_SOURCE_LABELS,
   OUTCOME_BADGE,
   OUTCOME_LABELS,
   Outcome,
@@ -258,6 +260,7 @@ export const StudentFile = ({ familyId, onBack }: { familyId: string; onBack: ()
               </>
             )}
             {f.hesitationReason && <Field label="סיבת התלבטות" value={f.hesitationReason} wide />}
+            <DecisionBox family={f} className="mt-5" />
             <p className="text-xs text-muted-foreground mt-6">התיק כולל {list.length} עמודים. מדפדפים בחיצים למעלה, ברשימה שבצד, או במקשי החיצים במקלדת.</p>
           </>
         ),
@@ -318,11 +321,12 @@ export const StudentFile = ({ familyId, onBack }: { familyId: string; onBack: ()
               <Field label="כיתה" value={GRADE_LABEL[f.grade]} />
               <Field label="שלב" value={STAGE_LABELS[f.stage]} />
               <Field label="החלטה" value={OUTCOME_LABELS[outcome]} />
+              <Field label="סיבת ההחלטה" value={[f.outcomeReason, f.outcomeNote].filter(Boolean).join(" — ")} />
               <Field label="תאריך כניסה" value={fmtDate(f.startDate)} />
               <Field label="תאריך יציאה" value={fmtDate(f.endDate)} />
               <Field label="הרישום בוצע ע״י פעיל" value={recruiters.find((r) => r.id === f.recruiterId)?.name} />
               <Field label="קייטנה" value={f.campStatus && CAMP_LABELS[f.campStatus]} />
-              <Field label="מקור" value={f.source === "web_form" ? "טופס הרשמה באתר" : f.source === "sibling_invite" ? "קישור אישי למשפחה (אחים בדרך)" : f.source ? f.source : "הוזן במשרד"} />
+              <Field label="מקור" value={f.source === "web_form" ? "טופס הרשמה באתר" : f.source === "sibling_invite" ? "קישור אישי למשפחה (אחים בדרך)" : f.source === "inquiry" ? `פנייה של מתעניין${f.inquirySource ? ` · ${INQUIRY_SOURCE_LABELS[f.inquirySource] ?? f.inquirySource}` : ""}` : f.source ? f.source : "הוזן במשרד"} />
               <Field label="נכנס למערכת" value={fmtDate(f.createdAt)} />
             </Grid>
           </>

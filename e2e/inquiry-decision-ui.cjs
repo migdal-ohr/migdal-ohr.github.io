@@ -1,0 +1,104 @@
+// v3.13: quick "new inquiry" intake (phone call → מתעניינים) + admission decision with reason in the card and the student file.
+// Uses a made-up student (last name "ברק-טסט") and cleans up everything it creates.
+// Needs: preview on :4173, user e2e-admin@test.local, E2E_PW.
+const { chromium } = require('playwright'); const path = require('path');
+const { createClient } = require('@supabase/supabase-js');
+const S = path.join(__dirname, 'shots'); const BASE = 'http://127.0.0.1:4173';
+const sb = createClient(process.env.VITE_SUPABASE_URL || 'https://uibnnfcneqlpghinljpz.supabase.co', process.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_0lAO8fG6IwtB4I1Ojq3LHQ_2sSD8cHX', { auth: { persistSession: false } });
+const LAST = 'ברק-טסט'; const PHONE = '0509998877';
+(async () => {
+  let ok = true; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) ok = false; };
+  const { error: le } = await sb.auth.signInWithPassword({ email: 'e2e-admin@test.local', password: process.env.E2E_PW }); if (le) throw le;
+  const cleanup = async () => {
+    const { data: st } = await sb.from('students').select('id').eq('last_name', LAST);
+    const ids = (st ?? []).map((s) => s.id);
+    if (ids.length) {
+      await sb.from('student_log').delete().in('student_id', ids);
+      await sb.from('students').delete().in('id', ids);
+    }
+  };
+  await cleanup();
+
+  const b = await chromium.launch();
+  const errs = [];
+  const ctx = await b.newContext({ viewport: { width: 1300, height: 950 }, locale: 'he-IL' }); const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message));
+  try {
+    await p.goto(BASE + '/auth'); await p.getByLabel('אימייל').fill('e2e-admin@test.local'); await p.getByLabel('סיסמה').fill(process.env.E2E_PW);
+    await p.getByRole('button', { name: 'כניסה' }).click(); await p.getByRole('heading', { name: 'המשימות להיום' }).waitFor({ timeout: 30000 });
+
+    // ---- quick inquiry from the side menu
+    await p.locator('[data-testid=sidebar-new-inquiry]').click();
+    const dlg = p.locator('[data-testid=quick-inquiry]'); await dlg.waitFor();
+    await dlg.getByLabel('שם פרטי').fill('יוסי'); await dlg.getByLabel('שם משפחה').fill(LAST);
+    await dlg.getByRole('combobox', { name: 'כיתה' }).click(); await p.getByRole('option', { name: 'כיתה ז׳' }).click();
+    await dlg.getByRole('combobox', { name: 'בן / בת' }).click(); await p.getByRole('option', { name: 'בן' }).click();
+    await dlg.getByLabel('עיר').fill('עפולה');
+    await dlg.getByLabel('שם ההורה').fill('דוד'); await dlg.getByLabel('טלפון *').fill(PHONE);
+    await dlg.getByRole('combobox', { name: 'איך הגיע אלינו' }).click(); await p.getByRole('option', { name: 'המלצה / חבר' }).click();
+    await dlg.getByLabel('על מה דיברנו').fill('שאל על הסעות מעפולה ועל יום פתוח');
+    await dlg.getByLabel('לחזור אליהם בתאריך').fill('2026-12-20');
+    await dlg.screenshot({ path: S + '/quick-inquiry.png' });
+    await p.locator('[data-testid=quick-inquiry-save]').click();
+    await dlg.waitFor({ state: 'hidden', timeout: 15000 });
+    await p.waitForTimeout(1500);
+
+    const { data: st } = await sb.from('students').select('id, stage, source, father_name, father_phone, grade, city, details').eq('last_name', LAST).single();
+    check(st && st.stage === 'leads' && st.source === 'inquiry', `saved as "מתעניינים" (stage=${st?.stage}, source=${st?.source})`);
+    check(st?.father_name === 'דוד' && st?.father_phone === PHONE && st?.grade === 7 && st?.city === 'עפולה', 'parent, phone, grade, city saved');
+    check(st?.details?.inquirySource === 'recommendation' && st?.details?.gender === 'm', 'how they reached us + gender saved');
+    const { data: log } = await sb.from('student_log').select('kind, summary, followup_on, participant').eq('student_id', st.id);
+    check(log?.length === 1 && log[0].kind === 'call' && log[0].followup_on === '2026-12-20' && /הסעות/.test(log[0].summary), 'the call is in the student log with a follow-up date');
+
+    // ---- duplicate warning
+    await p.locator('[data-testid=sidebar-new-inquiry]').click(); await dlg.waitFor();
+    await dlg.getByLabel('טלפון *').fill('050-999-8877');
+    check(await dlg.locator('[data-testid=quick-inquiry-dupe]').getByText(`יוסי ${LAST}`).count() === 1, 'warns that the caller is already in the system');
+    await dlg.getByRole('button', { name: 'פתיחה' }).click();
+
+    // ---- decision in the card
+    const card = p.getByRole('dialog'); await card.getByText(`יוסי ${LAST}`).first().waitFor({ timeout: 15000 });
+    const box = card.locator('[data-testid=decision-box]'); await box.waitFor();
+    check(/עוד לא התקבלה החלטה/.test(await box.innerText()), 'decision box shows "no decision yet"');
+    await box.locator('[data-testid=decision-edit]').click();
+    await box.getByRole('combobox', { name: 'החלטה' }).click(); await p.getByRole('option', { name: 'לא התקבל' }).click();
+    await box.getByRole('button', { name: 'רמה לימודית' }).click(); await box.getByRole('button', { name: 'אין מקום בכיתה' }).click();
+    await box.getByLabel('פירוט ההחלטה').fill('נבחן אצל הרב, לא עמד ברף בגמרא. הוצע לנסות שוב בשנה הבאה.');
+    await box.screenshot({ path: S + '/decision-edit.png' });
+    await box.locator('[data-testid=decision-save]').click();
+    await box.locator('[data-testid=decision-view]').waitFor({ timeout: 10000 });
+    const view = await box.innerText();
+    check(/לא התקבל/.test(view) && /רמה לימודית · אין מקום בכיתה/.test(view) && /E2E Admin/.test(view), 'decision, reasons, who decided shown in the card');
+    await box.screenshot({ path: S + '/decision-view.png' });
+    const { data: st2 } = await sb.from('students').select('details').eq('id', st.id).single();
+    const d = st2.details;
+    check(d.outcome === 'rejected' && d.outcomeReason === 'רמה לימודית · אין מקום בכיתה' && /לא עמד ברף/.test(d.outcomeNote) && d.outcomeBy === 'E2E Admin' && !!d.outcomeAt, 'decision saved with reason, note, date and who');
+
+    // ---- the student file shows it too
+    await card.getByRole('button', { name: 'תיק תלמיד' }).click();
+    const fileBox = p.locator('[data-testid=decision-box]').first(); await fileBox.waitFor({ timeout: 15000 });
+    check(/לא התקבל/.test(await fileBox.innerText()) && /לא עמד ברף/.test(await fileBox.innerText()), 'decision shown in the student file');
+
+    // ---- change to accepted from the file; reason chips change with the decision
+    await fileBox.locator('[data-testid=decision-edit]').click();
+    await fileBox.getByRole('combobox', { name: 'החלטה' }).click(); await p.getByRole('option', { name: 'התקבל', exact: true }).click();
+    const accChip = await fileBox.getByRole('button', { name: 'עבר ראיון ומבחן' }).waitFor({ timeout: 5000 }).then(() => true, () => false);
+    check(accChip && (await fileBox.getByRole('button', { name: 'רמה לימודית' }).count()) === 0, 'reasons for "accepted" offered (rejection reasons gone)');
+    await fileBox.getByRole('button', { name: 'עבר ראיון ומבחן' }).click();
+    await fileBox.locator('[data-testid=decision-save]').click(); await p.waitForTimeout(1500);
+    const { data: st3 } = await sb.from('students').select('details').eq('id', st.id).single();
+    check(st3.details.outcome === 'accepted' && st3.details.outcomeReason === 'עבר ראיון ומבחן', 'decision updated from the file');
+    await p.screenshot({ path: S + '/decision-file.png' });
+
+    check(errs.length === 0, 'no page errors ' + errs.join(' | '));
+  } catch (e) {
+    console.log('FAIL exception', e.message); ok = false;
+    await p.screenshot({ path: S + '/inquiry-fail.png' }).catch(() => {});
+  } finally {
+    await b.close();
+    await cleanup();
+    // activity lines written about the test student
+    const { data: acts } = await sb.from('activity_logs').select('id').like('description', `%${LAST}%`);
+    if (acts?.length) await sb.from('activity_logs').delete().in('id', acts.map((a) => a.id));
+  }
+  console.log(ok ? 'ALL PASS' : 'SOME FAILED'); process.exit(ok ? 0 : 1);
+})();

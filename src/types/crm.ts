@@ -112,6 +112,25 @@ export const OUTCOME_BADGE: Record<Outcome, string> = {
   left: "bg-zinc-200 text-zinc-700",
 };
 
+/** Ready-made reasons per decision (free text is always allowed too). */
+export const OUTCOME_REASONS: Partial<Record<Outcome, string[]>> = {
+  accepted: ["עבר ראיון ומבחן", "התרשמות טובה בראיון", "המלצה של מחנך / רב", "אח / אחות במוסד"],
+  rejected: ["רמה לימודית", "התנהגות / משמעת", "לא עבר את הראיון", "אין מקום בכיתה", "לא מתאים לאופי המוסד"],
+  not_suitable: ["גיל / כיתה לא מתאימים", "לא מתאים לאופי המוסד", "מרחק מגורים", "צרכים שאין לנו מענה עבורם", "המשפחה בחרה מוסד אחר"],
+  left: ["עבר למוסד אחר", "מעבר דירה", "חוסר שביעות רצון", "סיבות כלכליות", "הוצא מהמוסד"],
+};
+
+/** How an inquiry reached us (quick intake of a phone call). */
+export const INQUIRY_SOURCE_LABELS: Record<string, string> = {
+  phone: "שיחת טלפון",
+  whatsapp: "וואטסאפ",
+  walk_in: "הגיע למשרד",
+  recommendation: "המלצה / חבר",
+  event: "כנס / ערב הורים",
+  ad: "פרסום",
+  other: "אחר",
+};
+
 export const HMO_LABELS: Record<string, string> = { clalit: "כללית", maccabi: "מכבי", meuhedet: "מאוחדת", leumit: "לאומית" };
 export const RELIGIOUS_LABELS: Record<string, string> = { haredi: "חרדי", dati_leumi: "דתי לאומי", mitchazek: "מתחזק", lo_dati: "לא דתי" };
 export const GENDER_LABELS: Record<string, string> = { m: "זכר", f: "נקבה" };
@@ -124,6 +143,7 @@ export const DETAIL_KEYS = [
   "motherIdNumber", "motherBirthYear", "motherSchoolYears", "motherAddress", "motherCity", "motherWhatsapp", "motherAvrech",
   "siblingsCount", "prevCity", "prevSchool", "prevSchoolSymbol", "prevGrade",
   "recruiterId", "outcome", "startDate", "endDate", "campStatus", "familyGroup",
+  "outcomeReason", "outcomeNote", "outcomeAt", "outcomeBy", "inquirySource",
 ] as const;
 export type DetailKey = (typeof DETAIL_KEYS)[number];
 export type StudentDetails = Partial<Record<DetailKey, string | number | boolean | null>>;
@@ -318,6 +338,13 @@ export interface Family {
   prevGrade?: string;
   recruiterId?: string;
   outcome?: Outcome;
+  /** Why the decision was made (preset or free text) + extra note, when and by whom. */
+  outcomeReason?: string;
+  outcomeNote?: string;
+  outcomeAt?: string;
+  outcomeBy?: string;
+  /** How the inquiry reached us (INQUIRY_SOURCE_LABELS). */
+  inquirySource?: string;
   startDate?: string;
   endDate?: string;
   campStatus?: string;

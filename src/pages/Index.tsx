@@ -52,6 +52,7 @@ const SiblingsCampaign = lazy(() => import("@/components/crm/SiblingsCampaign").
 const StatsView = lazy(() => import("@/components/crm/StatsView").then((m) => ({ default: m.StatsView })));
 import { FamilyProfile } from "@/components/crm/FamilyProfile";
 import { StudentForm } from "@/components/crm/StudentForm";
+import { QuickInquiry } from "@/components/crm/QuickInquiry";
 import { MentionAlerts } from "@/components/crm/card/CardExtras";
 import { PrincipalAlerts } from "@/components/crm/principal/Principal";
 import type { Family } from "@/types/crm";
@@ -162,6 +163,14 @@ const Shell = () => {
     setFormOpen(true);
   };
   const openFamily = useCallback((id: string) => (principalOnly ? openFile(id) : setFamilyId(id)), [principalOnly, openFile]);
+
+  // "מתעניין חדש" buttons (side menu, dashboard) open the quick intake
+  const [inquiryOpen, setInquiryOpen] = useState(false);
+  useEffect(() => {
+    const on = () => can.add && setInquiryOpen(true);
+    window.addEventListener("crm:new-inquiry", on);
+    return () => window.removeEventListener("crm:new-inquiry", on);
+  }, [can.add]);
 
   // A sibling from another school year: switch to that year, then open the card once it is loaded.
   useEffect(() => {
@@ -281,6 +290,7 @@ const Shell = () => {
           setFormOpen(true);
         }}
       />
+      <QuickInquiry open={inquiryOpen} onClose={() => setInquiryOpen(false)} onOpenFamily={openFamily} />
       <StudentForm open={formOpen} onClose={() => setFormOpen(false)} family={editId ? getFamily(editId) : null} onOpenFamily={openFamily} prefill={prefill} />
       <MentionAlerts onOpenFamily={openFamily} />
       <PrincipalAlerts onOpenFile={openFile} />

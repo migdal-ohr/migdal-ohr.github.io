@@ -1,6 +1,7 @@
+import { openQuickInquiry } from "@/components/crm/QuickInquiry";
 import { useMemo, useState } from "react";
 import { useCan } from "@/lib/session";
-import { Calendar, Users, AlertTriangle, Clock, UserPlus, CalendarX, CheckCircle2, ArrowLeft, ScanLine } from "lucide-react";
+import { Calendar, Users, AlertTriangle, Clock, UserPlus, CalendarX, CheckCircle2, ArrowLeft, ScanLine, PhoneIncoming } from "lucide-react";
 import { SlipScanDialog } from "./scan/SlipScanDialog";
 import { YearOverYearBar } from "./stats/YearOverYear";
 import { useCrm } from "@/store/crmStore";
@@ -93,6 +94,11 @@ export const Dashboard = ({ onOpenFamily, onAddStudent, onNavigate }: Props) => 
           {can.edit && (
             <Button variant="outline" onClick={() => setScanOpen(true)} className="gap-2 bg-card" title="מעלים ספח תעודת זהות — ונוצר כרטיס לכל ילד">
               <ScanLine size={17} /> סריקת ספח
+            </Button>
+          )}
+          {can.add && (
+            <Button variant="outline" onClick={openQuickInquiry} className="gap-2 bg-card" data-testid="dashboard-new-inquiry">
+              <PhoneIncoming size={17} /> מתעניין חדש
             </Button>
           )}
           {can.edit && (

@@ -16,6 +16,7 @@ import {
   Globe,
   Paperclip,
   Send,
+  Gavel,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import type { ActivityLog } from "@/lib/activityLog";
@@ -26,10 +27,13 @@ const iconFor = (type: string) => {
       return { Icon: CheckCircle2, cls: "bg-success-soft text-success" };
     case "rsvp_reschedule":
       return { Icon: CalendarX, cls: "bg-destructive/10 text-destructive" };
+    case "inquiry_added":
     case "student_added":
       return { Icon: UserPlus, cls: "bg-primary-soft text-primary" };
     case "student_edited":
       return { Icon: Pencil, cls: "bg-info-soft text-info" };
+    case "outcome_set":
+      return { Icon: Gavel, cls: "bg-accent text-accent-foreground" };
     case "stage_changed":
       return { Icon: ArrowLeftRight, cls: "bg-accent text-accent-foreground" };
     case "meeting_set":
