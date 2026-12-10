@@ -34,6 +34,7 @@ import { useRisk, RISK_LABEL } from "@/lib/risk";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PrincipalCardSection } from "@/components/crm/principal/Principal";
 import { DecisionBox } from "@/components/crm/card/DecisionBox";
+import { BackgroundBox, DuplicateWarning, OutcomeBanner } from "@/components/crm/card/CardBanners";
 import { FormsDialog } from "@/components/crm/forms/FormsDialog";
 import { OutcomeChip, TourChip, FullDetailsSection, EventsSection, LogSection, SiblingsSection } from "@/components/crm/card/CardExtras";
 import { formatPhone, buildRemindDocsMessage, buildMeetingReminderMessage, buildRsvpUrl } from "@/lib/whatsapp";
@@ -252,6 +253,8 @@ export const FamilyProfile = ({ familyId, onClose, onEdit, onOpenFamily, onAddSi
               </div>
             </DialogHeader>
           </div>
+          <OutcomeBanner family={family} />
+          <DuplicateWarning family={family} onOpenFamily={onOpenFamily} />
           <Tabs value={tab} onValueChange={setTab} dir="rtl" className="flex flex-col min-h-0">
             <TabsList className="mx-5 mt-3 grid grid-cols-4 h-9">
               <TabsTrigger value="overview" className="text-xs sm:text-sm">
@@ -355,6 +358,8 @@ export const FamilyProfile = ({ familyId, onClose, onEdit, onOpenFamily, onAddSi
                     {family.hesitationReason}
                   </section>
                 )}
+
+                <BackgroundBox family={family} />
 
                 <section>
                   <h3 className="text-xs font-bold text-muted-foreground tracking-wider mb-3">פעולות מהירות</h3>

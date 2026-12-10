@@ -48,6 +48,7 @@ import {
   getDocsCatalog,
   getRequiredDocuments,
   sourceLabel,
+  backgroundRows,
 } from "@/types/crm";
 
 const fmtDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("he-IL") : "");
@@ -285,6 +286,9 @@ export const StudentFile = ({ familyId, onBack }: { familyId: string; onBack: ()
             <Field label="אימייל" value={f.email} />
             <Field label="טלפון בבית" value={f.homePhone} />
             <Field label="נייד התלמיד" value={f.studentMobile} />
+            {backgroundRows(f).map(([l, v]) => (
+              <Field key={l} label={l} value={v} />
+            ))}
           </Grid>
         ),
       },

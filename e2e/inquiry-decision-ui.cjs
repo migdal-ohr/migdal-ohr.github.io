@@ -35,6 +35,25 @@ const LAST = 'ברק-טסט'; const PHONE = '0509998877';
     await p.goto(BASE + '/auth'); await p.getByLabel('אימייל').fill('e2e-admin@test.local'); await p.getByLabel('סיסמה').fill(process.env.E2E_PW);
     await p.getByRole('button', { name: 'כניסה' }).click(); await p.getByRole('heading', { name: 'המשימות להיום' }).waitFor({ timeout: 30000 });
 
+    // ---- closed students leave the "asked for a new date" banner; likely duplicates are flagged in the card
+    const { error: fe } = await sb.rpc('insert_students', { p_rows: [
+      { firstName: 'אבי', lastName: LAST, grade: 8, stage: 'meeting', rsvpStatus: 'reschedule_requested', fatherPhone: '0507770001', details: { outcome: 'rejected', outcomeReason: 'רמה לימודית' } },
+      { firstName: 'אבי', lastName: LAST, grade: 8, stage: 'leads', fatherPhone: '0507770001' },
+    ] });
+    if (fe) throw fe;
+    await p.reload(); await p.getByRole('heading', { name: 'המשימות להיום' }).waitFor({ timeout: 30000 });
+    const { data: cur } = await sb.from('school_years').select('id').eq('is_current', true).single();
+    const { data: open } = await sb.from('students').select('id, details').eq('school_year_id', cur.id).eq('rsvp_status', 'reschedule_requested').eq('is_archived', false);
+    const expected = (open ?? []).filter((r) => !['rejected', 'not_suitable', 'left'].includes(r.details?.outcome)).length;
+    const banner = p.locator('[data-testid=reschedule-banner]');
+    const shown = (await banner.count()) ? Number((await banner.innerText()).match(/\d+/)?.[0] ?? 0) : 0;
+    check(shown === expected, `banner counts only open requests (${shown}, expected ${expected}; the turned-down test student is left out)`);
+    if (expected === 1) {
+      await banner.click();
+      check(await p.getByRole('dialog').count() === 1, 'clicking the banner with one family opens its card');
+      await p.keyboard.press('Escape');
+    }
+
     // ---- list: "how they came" filter + "מילא טופס" badge
     await p.getByRole('button', { name: 'רשימת תלמידים' }).first().click();
     await p.getByRole('button', { name: 'רשימה' }).click();
@@ -45,33 +64,64 @@ const LAST = 'ברק-טסט'; const PHONE = '0509998877';
     check((await formRows.count()) === 1 && (await formRows.first().locator('[data-testid=form-badge]').count()) === 1, 'filter "מילאו טופס" shows the form registrant with the badge');
     await p.getByRole('button', { name: /נקה/ }).first().click().catch(() => {});
     await p.getByLabel('חיפוש', { exact: true }).fill('');
+    await p.getByRole('combobox', { name: 'איך הגיע' }).click(); await p.getByRole('option', { name: 'איך הגיע: הכל' }).click();
+    await p.getByLabel('חיפוש', { exact: true }).fill(LAST); await p.waitForTimeout(800);
+    await p.locator('tbody tr', { hasText: 'אבי' }).first().locator('td:nth-child(2)').click();
+    const dcard = p.getByRole('dialog'); await dcard.waitFor();
+    check(await dcard.locator('[data-testid=card-duplicate]').count() === 1, 'card warns about a likely duplicate card');
+    await dcard.screenshot({ path: S + '/card-duplicate.png' });
+    await p.keyboard.press('Escape');
+    await p.getByLabel('חיפוש', { exact: true }).fill('');
 
-    // ---- quick inquiry from the side menu
+    // ---- inquiry card from the side menu (the fields of the usual WhatsApp message)
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
     await p.locator('[data-testid=sidebar-new-inquiry]').click();
     const dlg = p.locator('[data-testid=quick-inquiry]'); await dlg.waitFor();
-    await dlg.getByLabel('שם פרטי').fill('יוסי'); await dlg.getByLabel('שם משפחה').fill(LAST);
+    await dlg.getByRole('combobox', { name: 'מוסד' }).click(); await p.getByRole('option', { name: /מתיבתא/ }).first().click();
+    check(/תשפ"ז/.test(await dlg.getByRole('combobox', { name: 'לשנת' }).innerText()), 'year defaults to the year on screen');
+    await dlg.getByLabel('שם', { exact: true }).fill('יוסי'); await dlg.getByLabel('משפחה', { exact: true }).fill(LAST);
     await dlg.getByRole('combobox', { name: 'כיתה' }).click(); await p.getByRole('option', { name: 'כיתה ז׳' }).click();
     await dlg.getByRole('combobox', { name: 'בן / בת' }).click(); await p.getByRole('option', { name: 'בן' }).click();
-    await dlg.getByLabel('עיר').fill('עפולה');
-    await dlg.getByLabel('שם ההורה').fill('דוד'); await dlg.getByLabel('טלפון *').fill(PHONE);
-    await dlg.getByRole('combobox', { name: 'איך הגיע אלינו' }).click(); await p.getByRole('option', { name: 'המלצה / חבר' }).click();
-    await dlg.getByLabel('על מה דיברנו').fill('שאל על הסעות מעפולה ועל יום פתוח');
+    await dlg.getByLabel('עיר', { exact: true }).fill('עפולה');
+    await dlg.getByLabel('שם האמא').fill('שרה'); await dlg.getByLabel('טלפון אמא').fill('0521110000');
+    await dlg.getByLabel('שם האבא').fill('דוד'); await dlg.getByLabel('טלפון אבא').fill(PHONE);
+    await dlg.getByLabel('הערות', { exact: true }).fill('שאל על הסעות מעפולה ועל יום פתוח');
+    await dlg.getByLabel('טיפול תרופתי').fill('ריטלין'); await dlg.getByLabel('אלרגיות').fill('בוטנים');
+    await dlg.getByRole('combobox', { name: 'ועדת השמה' }).click(); await p.getByRole('option', { name: 'בתהליך' }).click();
+    await dlg.getByLabel('אבחונים').fill('הפרעת קשב');
+    await dlg.getByRole('combobox', { name: 'מוכרים ברווחה' }).click(); await p.getByRole('option', { name: 'לא', exact: true }).click();
+    await dlg.getByLabel('דרך הגעה').fill('הסעה');
+    await dlg.getByRole('combobox', { name: 'איך שמעו עלינו' }).click(); await p.getByRole('option', { name: 'המלצה / חבר' }).click();
     await dlg.getByLabel('לחזור אליהם בתאריך').fill('2026-12-20');
+    await dlg.getByRole('button', { name: 'העתקה לוואטסאפ' }).click(); await p.waitForTimeout(300);
+    const msg = await p.evaluate(() => navigator.clipboard.readText()).catch(() => '');
+    check(/^\*מתיבתא.*תשפ"ז\*/.test(msg) && /\*אלרגיות:\* בוטנים/.test(msg) && /\*ועדת השמה:\* בתהליך/.test(msg) && /\*דרך הגעה:\* הסעה/.test(msg), 'copy as the usual WhatsApp message');
     await dlg.screenshot({ path: S + '/quick-inquiry.png' });
     await p.locator('[data-testid=quick-inquiry-save]').click();
     await dlg.waitFor({ state: 'hidden', timeout: 15000 });
     await p.waitForTimeout(1500);
 
-    const { data: st } = await sb.from('students').select('id, stage, source, father_name, father_phone, grade, city, details').eq('last_name', LAST).eq('first_name', 'יוסי').single();
-    check(st && st.stage === 'leads' && st.source === 'inquiry', `saved as "מתעניינים" (stage=${st?.stage}, source=${st?.source})`);
-    check(st?.father_name === 'דוד' && st?.father_phone === PHONE && st?.grade === 7 && st?.city === 'עפולה', 'parent, phone, grade, city saved');
-    check(st?.details?.inquirySource === 'recommendation' && st?.details?.gender === 'm', 'how they reached us + gender saved');
+    const { data: st } = await sb.from('students').select('id, stage, source, father_name, father_phone, mother_name, mother_phone, grade, city, track, notes, details, school_year_id').eq('last_name', LAST).eq('first_name', 'יוסי').single();
+    check(st && st.stage === 'leads' && st.source === 'inquiry' && st.school_year_id === cur.id, `saved as "מתעניינים" this year (stage=${st?.stage}, source=${st?.source})`);
+    check(st?.father_name === 'דוד' && st?.father_phone === PHONE && st?.mother_name === 'שרה' && st?.mother_phone === '0521110000' && st?.grade === 7 && st?.city === 'עפולה' && st?.track === 'metivta', 'both parents, phones, grade, city, institution saved');
+    const d0 = st?.details ?? {};
+    check(d0.medication === 'ריטלין' && d0.allergies === 'בוטנים' && d0.placementCommittee === 'pending' && d0.diagnoses === 'הפרעת קשב' && d0.welfareKnown === 'no' && d0.commute === 'הסעה', 'health, welfare and commute saved');
+    check(d0.inquirySource === 'recommendation' && d0.gender === 'm' && /הסעות/.test(st?.notes ?? ''), 'how they heard of us, gender, notes saved');
     const { data: log } = await sb.from('student_log').select('kind, summary, followup_on, participant').eq('student_id', st.id);
     check(log?.length === 1 && log[0].kind === 'call' && log[0].followup_on === '2026-12-20' && /הסעות/.test(log[0].summary), 'the call is in the student log with a follow-up date');
 
-    // ---- duplicate warning
+    // ---- inquiry for next year
     await p.locator('[data-testid=sidebar-new-inquiry]').click(); await dlg.waitFor();
-    await dlg.getByLabel('טלפון *').fill('050-999-8877');
+    await dlg.getByRole('combobox', { name: 'לשנת' }).click(); await p.getByRole('option', { name: /שנה הבאה/ }).click();
+    await dlg.getByLabel('שם', { exact: true }).fill('משה'); await dlg.getByLabel('משפחה', { exact: true }).fill(LAST);
+    await dlg.getByLabel('טלפון אמא').fill('0507776655');
+    await p.locator('[data-testid=quick-inquiry-save]').click(); await dlg.waitFor({ state: 'hidden', timeout: 15000 }); await p.waitForTimeout(1000);
+    const { data: nx } = await sb.from('students').select('school_year_id, stage, mother_phone, school_years(name)').eq('last_name', LAST).eq('first_name', 'משה').single();
+    check(nx?.school_years?.name === 'תשפ"ח' && nx?.stage === 'leads' && nx?.mother_phone === '0507776655', 'next-year inquiry saved in תשפ"ח');
+
+    // ---- duplicate warning while typing
+    await p.locator('[data-testid=sidebar-new-inquiry]').click(); await dlg.waitFor();
+    await dlg.getByLabel('טלפון אבא').fill('050-999-8877');
     check(await dlg.locator('[data-testid=quick-inquiry-dupe]').getByText(`יוסי ${LAST}`).count() === 1, 'warns that the caller is already in the system');
     await dlg.getByRole('button', { name: 'פתיחה' }).click();
 
@@ -89,6 +139,10 @@ const LAST = 'ברק-טסט'; const PHONE = '0509998877';
     const view = await box.innerText();
     check(/לא התקבל/.test(view) && /רמה לימודית · אין מקום בכיתה/.test(view) && /E2E Admin/.test(view), 'decision, reasons, who decided shown in the card');
     await box.screenshot({ path: S + '/decision-view.png' });
+    const top = card.locator('[data-testid=card-outcome-banner]');
+    check(/לא התקבל/.test(await top.innerText()) && /רמה לימודית/.test(await top.innerText()), 'decision shown at the top of the card');
+    check(/בוטנים/.test(await card.locator('[data-testid=card-background]').innerText()), 'health / welfare box in the card');
+    await card.screenshot({ path: S + '/card-top.png' });
     const { data: st2 } = await sb.from('students').select('details').eq('id', st.id).single();
     const d = st2.details;
     check(d.outcome === 'rejected' && d.outcomeReason === 'רמה לימודית · אין מקום בכיתה' && /לא עמד ברף/.test(d.outcomeNote) && d.outcomeBy === 'E2E Admin' && !!d.outcomeAt, 'decision saved with reason, note, date and who');

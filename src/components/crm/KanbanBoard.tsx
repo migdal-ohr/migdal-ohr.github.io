@@ -13,6 +13,8 @@ import {
   REGISTRATION_TRACK_BADGE,
   RegistrationTrack,
   filledForm,
+  OUTCOME_BADGE,
+  OUTCOME_LABELS,
 } from "@/types/crm";
 import { FormBadge } from "@/components/crm/FormBadge";
 import {
@@ -359,6 +361,11 @@ const FamilyCard = memo(
               <span className="text-[10px] font-bold bg-primary-soft text-primary px-2 py-0.5 rounded-md shrink-0">{GRADE_LABEL[family.grade]}</span>
             </div>
             <div className="mt-1.5 flex flex-wrap gap-1">
+              {family.outcome && family.outcome !== "in_process" && (
+                <span className={cn("inline-block text-[11px] font-bold px-2.5 py-1 rounded-md", OUTCOME_BADGE[family.outcome])} data-testid="kanban-outcome">
+                  {OUTCOME_LABELS[family.outcome]}
+                </span>
+              )}
               {family.registrationTrack && (
                 <span className={cn("inline-block text-[11px] font-bold px-2.5 py-1 rounded-md border", REGISTRATION_TRACK_BADGE[family.registrationTrack])}>
                   {REGISTRATION_TRACK_LABELS[family.registrationTrack]}

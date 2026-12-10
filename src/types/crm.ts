@@ -134,6 +134,28 @@ export const INQUIRY_SOURCE_LABELS: Record<string, string> = {
   other: "אחר",
 };
 
+/** Background questions of the inquiry card. */
+export const PLACEMENT_LABELS: Record<string, string> = { no: "לא", yes: "כן, עבר ועדת השמה", pending: "בתהליך" };
+export const WELFARE_LABELS: Record<string, string> = { no: "לא", yes: "כן, מוכרים ברווחה" };
+export const COMMUTE_SUGGESTIONS = ["הסעה", "תחבורה ציבורית", "ההורים מביאים", "פנימייה", "ברגל"];
+
+/** The background lines that have a value, ready to show. */
+export const backgroundRows = (f: Partial<Family>): [string, string][] =>
+  (
+    [
+      ["טיפול תרופתי", f.medication],
+      ["אלרגיות", f.allergies],
+      ["ועדת השמה", f.placementCommittee && (PLACEMENT_LABELS[f.placementCommittee] ?? f.placementCommittee)],
+      ["אבחונים", f.diagnoses],
+      ["מוכרים ברווחה", f.welfareKnown && (WELFARE_LABELS[f.welfareKnown] ?? f.welfareKnown)],
+      ["דרך הגעה למוסד", f.commute],
+    ] as [string, string | undefined][]
+  ).filter((r): r is [string, string] => !!r[1]);
+
+/** A decision that ends the process: no more reminders or tasks for this student. */
+export const isClosedOutcome = (f: { outcome?: string; isArchived?: boolean }) =>
+  !!f.isArchived || f.outcome === "rejected" || f.outcome === "not_suitable" || f.outcome === "left";
+
 /** Filled the parents' form themselves (web form / personal link). */
 export const filledForm = (f: { source?: string }) => f.source === "web_form" || f.source === "sibling_invite";
 
@@ -160,6 +182,7 @@ export const DETAIL_KEYS = [
   "siblingsCount", "prevCity", "prevSchool", "prevSchoolSymbol", "prevGrade",
   "recruiterId", "outcome", "startDate", "endDate", "campStatus", "familyGroup",
   "outcomeReason", "outcomeNote", "outcomeAt", "outcomeBy", "inquirySource",
+  "medication", "allergies", "placementCommittee", "diagnoses", "welfareKnown", "commute",
 ] as const;
 export type DetailKey = (typeof DETAIL_KEYS)[number];
 export type StudentDetails = Partial<Record<DetailKey, string | number | boolean | null>>;
@@ -361,6 +384,13 @@ export interface Family {
   outcomeBy?: string;
   /** How the inquiry reached us (INQUIRY_SOURCE_LABELS). */
   inquirySource?: string;
+  /** Background asked on the first call (the "inquiry card"). */
+  medication?: string;
+  allergies?: string;
+  placementCommittee?: string;
+  diagnoses?: string;
+  welfareKnown?: string;
+  commute?: string;
   startDate?: string;
   endDate?: string;
   campStatus?: string;

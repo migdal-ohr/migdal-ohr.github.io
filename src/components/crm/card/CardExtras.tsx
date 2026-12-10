@@ -35,6 +35,7 @@ import {
   OUTCOME_BADGE,
   OUTCOME_LABELS,
   sourceLabel,
+  backgroundRows,
   Outcome,
   RELIGIOUS_LABELS,
   STATION_LABELS,
@@ -152,6 +153,9 @@ export const FullDetailsSection = ({ family, open }: { family: Family; open?: bo
           <Row label="ארץ לידה" value={family.birthCountry} />
           <Row label="תאריך עלייה" value={fmtDate(family.aliyahDate)} />
           <Row label="קופת חולים" value={family.hmo && HMO_LABELS[family.hmo]} />
+          {backgroundRows(family).map(([l, v]) => (
+            <Row key={l} label={l} value={v} />
+          ))}
           <Row label="שיוך דתי" value={family.religious && RELIGIOUS_LABELS[family.religious]} />
         </div>
         <div>

@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { StudentExtraFields, ParentsExtraFields, RegistrationExtraFields, DetailsState } from "@/components/crm/form/ExtraFields";
+import { StudentExtraFields, ParentsExtraFields, RegistrationExtraFields, BackgroundFields, DetailsState } from "@/components/crm/form/ExtraFields";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCan } from "@/lib/session";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -481,6 +481,10 @@ export const StudentForm = ({ open, onClose, family, onOpenFamily, prefill }: Pr
             </Field>
           </div>
           <StudentExtraFields d={details} setD={setD} birthDate={birthDate} setBirthDate={setBirthDate} />
+          <div className="rounded-xl border p-4 space-y-3">
+            <div className="font-semibold text-sm">בריאות, רווחה והגעה</div>
+            <BackgroundFields d={details} setD={setD} />
+          </div>
           </div>
 
           <div className={cn("space-y-5", step !== 1 && "hidden")}>

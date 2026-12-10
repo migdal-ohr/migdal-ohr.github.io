@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Loader2, PhoneIncoming } from "lucide-react";
+import { AlertTriangle, Copy, Loader2, PhoneIncoming } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,213 +7,275 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useCrm } from "@/store/crmStore";
+import { newFamilyId, useCrm } from "@/store/crmStore";
 import { useSession } from "@/lib/session";
+import { api } from "@/lib/api";
 import { addLogEntry, useInstitutionsList } from "@/lib/api/extras";
 import { logActivity } from "@/lib/activityLog";
 import { onlyDigits } from "@/lib/validation";
-import { Family, GRADE_LABEL, Grade, INQUIRY_SOURCE_LABELS, INQUIRY_SOURCE_PICK, RegistrationTrack } from "@/types/crm";
+import {
+  ALL_STAGES,
+  COMMUTE_SUGGESTIONS,
+  Family,
+  GRADE_LABEL,
+  Grade,
+  INQUIRY_SOURCE_LABELS,
+  INQUIRY_SOURCE_PICK,
+  PLACEMENT_LABELS,
+  RegistrationTrack,
+  STAGE_LABELS,
+  Stage,
+  WELFARE_LABELS,
+} from "@/types/crm";
 
 /** Fired by any "new inquiry" button; Index opens the dialog. */
 export const openQuickInquiry = () => window.dispatchEvent(new CustomEvent("crm:new-inquiry"));
 
 const GRADES: Grade[] = [6, 7, 8, 9, 10, 11, 12];
 const empty = {
+  track: "",
+  yearId: "",
   firstName: "",
   lastName: "",
   gender: "",
   grade: "",
-  track: "",
   city: "",
-  caller: "father" as "father" | "mother",
-  parentName: "",
-  phone: "",
+  motherName: "",
+  motherPhone: "",
+  fatherName: "",
+  fatherPhone: "",
+  stage: "leads",
+  notes: "",
+  medication: "",
+  allergies: "",
+  placementCommittee: "",
+  diagnoses: "",
+  welfareKnown: "",
+  commute: "",
   source: "phone",
-  summary: "",
   followup: "",
 };
+type Form = typeof empty;
 
 const phoneKey = (p?: string) => onlyDigits(p).replace(/^972/, "0").slice(-9);
 
-/** Someone called: write the details in a few seconds and the student goes in as "מתעניינים". */
+/** The inquiry card: someone called, write it down in the order of the usual message, and the student goes in as "מתעניינים". */
 export const QuickInquiry = ({ open, onClose, onOpenFamily }: { open: boolean; onClose: () => void; onOpenFamily: (id: string) => void }) => {
   const { families, addFamily } = useCrm();
-  const { profile } = useSession();
+  const { profile, years, yearId, setYearId } = useSession();
   const { institutions } = useInstitutionsList();
-  const [f, setF] = useState(empty);
+  const [f, setF] = useState<Form>(empty);
   const [saving, setSaving] = useState(false);
-  const set = <K extends keyof typeof empty>(k: K, v: (typeof empty)[K]) => setF((s) => ({ ...s, [k]: v }));
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((s) => ({ ...s, [k]: v }));
+
+  // registration can be for the current year or a later one ("שנה הבאה")
+  const current = years.find((y) => y.is_current);
+  const yearOptions = useMemo(
+    () =>
+      years
+        .filter((y) => y.starts_on && (!current?.starts_on || y.starts_on >= current.starts_on))
+        .sort((a, b) => (a.starts_on ?? "").localeCompare(b.starts_on ?? "")),
+    [years, current],
+  );
+  const yearLabel = (id: string) => {
+    const y = years.find((x) => x.id === id);
+    if (!y) return "";
+    return current && y.starts_on && current.starts_on && y.starts_on > current.starts_on ? `שנה הבאה ${y.name}` : y.name;
+  };
 
   useEffect(() => {
-    if (open) setF(empty);
-  }, [open]);
+    if (open) setF({ ...empty, yearId: yearId ?? current?.id ?? "" });
+  }, [open, yearId, current?.id]);
 
   // Already in the system? (same phone, or same student name)
   const dupes = useMemo(() => {
-    const ph = phoneKey(f.phone);
+    const phones = [phoneKey(f.fatherPhone), phoneKey(f.motherPhone)].filter((p) => p.length >= 9);
     const name = `${f.firstName.trim()} ${f.lastName.trim()}`.trim();
-    if (ph.length < 9 && name.split(" ").length < 2) return [];
+    const fullName = name.split(" ").length >= 2;
+    if (!phones.length && !fullName) return [];
     return families
       .filter(
         (x) =>
-          (ph.length >= 9 && [x.fatherPhone, x.motherPhone, x.phone, x.phone2].some((p) => p && phoneKey(p) === ph)) ||
-          (name.split(" ").length >= 2 && x.studentName.trim() === name),
+          (phones.length && [x.fatherPhone, x.motherPhone, x.phone, x.phone2].some((p) => p && phones.includes(phoneKey(p)))) ||
+          (fullName && x.studentName.replace(/\s+/g, "") === name.replace(/\s+/g, "")),
       )
       .slice(0, 3);
-  }, [families, f.phone, f.firstName, f.lastName]);
+  }, [families, f.fatherPhone, f.motherPhone, f.firstName, f.lastName]);
 
   const activeTracks = institutions.filter((i) => i.is_active);
+  const trackName = (k: string) => institutions.find((i) => i.key === k)?.name ?? "";
+
+  /** The same text the office sends around on WhatsApp. */
+  const asMessage = () =>
+    [
+      `*${[trackName(f.track) || "מוסד: ___", yearLabel(f.yearId)].filter(Boolean).join(" ")}*`,
+      "",
+      `*שם:* ${f.firstName}`,
+      `*משפחה:* ${f.lastName}`,
+      `*כיתה:* ${f.grade ? GRADE_LABEL[Number(f.grade) as Grade] : ""}`,
+      `*עיר:* ${f.city}`,
+      `*שם האמא:* ${f.motherName}`,
+      `*טלפון:* ${f.motherPhone}`,
+      `*שם האבא:* ${f.fatherName}`,
+      `*טלפון:* ${f.fatherPhone}`,
+      `*סטטוס:* ${STAGE_LABELS[f.stage as Stage] ?? ""}`,
+      `*הערות:* ${f.notes}`,
+      `*טיפול תרופתי:* ${f.medication}`,
+      `*אלרגיות:* ${f.allergies}`,
+      `*ועדת השמה:* ${f.placementCommittee ? PLACEMENT_LABELS[f.placementCommittee] : ""}`,
+      `*אבחונים:* ${f.diagnoses}`,
+      `*מוכרים ברווחה:* ${f.welfareKnown ? WELFARE_LABELS[f.welfareKnown] : ""}`,
+      `*דרך הגעה:* ${f.commute}`,
+    ].join("\n");
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(asMessage());
+      toast.success("הועתק, אפשר להדביק בוואטסאפ");
+    } catch {
+      toast.error("ההעתקה נכשלה");
+    }
+  };
 
   const save = async () => {
     if (!f.firstName.trim() && !f.lastName.trim()) return toast.error("כתבו את שם התלמיד/ה (לפחות שם משפחה)");
-    if (onlyDigits(f.phone).length < 9) return toast.error("חסר מספר טלפון לחזרה");
+    if (onlyDigits(f.fatherPhone).length < 9 && onlyDigits(f.motherPhone).length < 9) return toast.error("חסר מספר טלפון לחזרה (אבא או אמא)");
     setSaving(true);
     try {
-      const parentName = f.parentName.trim();
-      const phone = f.phone.trim();
-      const father = f.caller === "father";
-      const created = await addFamily({
+      const t = (s: string) => s.trim() || undefined;
+      const data = {
         firstName: f.firstName.trim(),
         lastName: f.lastName.trim(),
         studentName: `${f.firstName.trim()} ${f.lastName.trim()}`.trim(),
         grade: (Number(f.grade) || 7) as Grade,
         gender: f.gender || undefined,
         registrationTrack: (f.track || undefined) as RegistrationTrack | undefined,
-        city: f.city.trim() || undefined,
-        fatherName: father ? parentName || undefined : undefined,
-        motherName: father ? undefined : parentName || undefined,
-        fatherPhone: father ? phone : undefined,
-        motherPhone: father ? undefined : phone,
-        parentNames: parentName,
-        stage: "leads",
+        city: t(f.city),
+        fatherName: t(f.fatherName),
+        fatherPhone: t(f.fatherPhone),
+        motherName: t(f.motherName),
+        motherPhone: t(f.motherPhone),
+        parentNames: [f.fatherName.trim(), f.motherName.trim()].filter(Boolean).join(" ו"),
+        stage: f.stage as Stage,
+        notes: t(f.notes),
         source: "inquiry",
         inquirySource: f.source,
+        medication: t(f.medication),
+        allergies: t(f.allergies),
+        placementCommittee: f.placementCommittee || undefined,
+        diagnoses: t(f.diagnoses),
+        welfareKnown: f.welfareKnown || undefined,
+        commute: t(f.commute),
         documents: {},
         stations: {},
-      } as unknown as Omit<Family, "id" | "createdAt">);
-      if (!created) return;
-      logActivity("inquiry_added", `מתעניין חדש (${INQUIRY_SOURCE_LABELS[f.source] ?? f.source}): ${created.studentName}`, created.id);
+      };
+      const otherYear = !!f.yearId && f.yearId !== yearId;
+      let id: string;
+      let name = data.studentName;
+      if (otherYear) {
+        // a later year than the one on screen: write it straight into that year
+        const row = await api.insertFamily(newFamilyId(), { ...data, schoolYearId: f.yearId } as unknown as Record<string, unknown>);
+        id = row.id;
+      } else {
+        const created = await addFamily(data as unknown as Omit<Family, "id" | "createdAt">);
+        if (!created) return;
+        id = created.id;
+        name = created.studentName;
+      }
+      logActivity("inquiry_added", `מתעניין חדש (${INQUIRY_SOURCE_LABELS[f.source] ?? f.source}${otherYear ? `, ${yearLabel(f.yearId)}` : ""}): ${name}`, id);
       // the call itself goes to the student's log, with a follow-up date if given
-      const summary = f.summary.trim() || `פנייה ראשונה (${INQUIRY_SOURCE_LABELS[f.source] ?? ""})`;
       await addLogEntry({
-        student_id: created.id,
+        student_id: id,
         kind: "call",
         subtype: "phone",
-        participant: [father ? "אבא" : "אמא", parentName].filter(Boolean).join(" "),
-        summary,
+        participant: [f.fatherName.trim() && `אבא ${f.fatherName.trim()}`, f.motherName.trim() && `אמא ${f.motherName.trim()}`].filter(Boolean).join(", ") || undefined,
+        summary: f.notes.trim() || `פנייה ראשונה (${INQUIRY_SOURCE_LABELS[f.source] ?? ""})`,
         followup_on: f.followup || null,
       }).catch(() => undefined);
-      toast.success(`${created.studentName} נוסף/ה למתעניינים`, {
-        action: { label: "פתיחת הכרטיס", onClick: () => onOpenFamily(created.id) },
-      });
+      if (otherYear) {
+        const target = f.yearId;
+        toast.success(`${name} נוסף/ה למתעניינים של ${yearLabel(target)}`, { action: { label: `מעבר ל${yearLabel(target)}`, onClick: () => setYearId(target) } });
+      } else {
+        toast.success(`${name} נוסף/ה ל${STAGE_LABELS[f.stage as Stage]}`, { action: { label: "פתיחת הכרטיס", onClick: () => onOpenFamily(id) } });
+      }
       onClose();
+    } catch (e) {
+      toast.error("השמירה נכשלה: " + (e instanceof Error ? e.message : String(e)));
     } finally {
       setSaving(false);
     }
   };
+
+  const text = (k: keyof Form, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <div className="space-y-1">
+      <Label htmlFor={`qi-${k}`}>{label}</Label>
+      <Input id={`qi-${k}`} value={f[k]} onChange={(e) => set(k, e.target.value)} {...props} />
+    </div>
+  );
+  const pick = (k: keyof Form, label: string, options: [string, string][], placeholder = "בחירה") => (
+    <div className="space-y-1">
+      <Label>{label}</Label>
+      <Select value={f[k]} onValueChange={(v) => set(k, v)}>
+        <SelectTrigger aria-label={label}>
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map(([v, l]) => (
+            <SelectItem key={v} value={v}>
+              {l}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !saving && onClose()}>
       <DialogContent className="max-w-lg max-h-[92vh] overflow-y-auto" dir="rtl" data-testid="quick-inquiry">
         <DialogHeader>
           <DialogTitle className="font-display text-xl flex items-center gap-2">
-            <PhoneIncoming className="text-primary" size={20} /> מתעניין חדש
+            <PhoneIncoming className="text-primary" size={20} /> כרטיס מתעניין
           </DialogTitle>
-          <DialogDescription>מישהו התקשר? רושמים כאן את הפרטים, והוא נכנס לרשימת המתעניינים. את שאר הפרטים משלימים אחר כך.</DialogDescription>
+          <DialogDescription>מישהו התקשר? ממלאים מה שיודעים. רק שם וטלפון חובה, את השאר אפשר להשלים אחר כך.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
-          <fieldset className="grid grid-cols-2 gap-3">
-            <legend className="text-xs font-bold text-muted-foreground mb-2 col-span-2">התלמיד/ה</legend>
-            <div className="space-y-1">
-              <Label htmlFor="qi-first">שם פרטי</Label>
-              <Input id="qi-first" value={f.firstName} onChange={(e) => set("firstName", e.target.value)} autoFocus />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="qi-last">שם משפחה</Label>
-              <Input id="qi-last" value={f.lastName} onChange={(e) => set("lastName", e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>כיתה (בשנה הבאה)</Label>
-              <Select value={f.grade} onValueChange={(v) => set("grade", v)}>
-                <SelectTrigger aria-label="כיתה">
-                  <SelectValue placeholder="בחירה" />
-                </SelectTrigger>
-                <SelectContent>
-                  {GRADES.map((g) => (
-                    <SelectItem key={g} value={String(g)}>
-                      {GRADE_LABEL[g]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label>בן / בת</Label>
-              <Select value={f.gender} onValueChange={(v) => set("gender", v)}>
-                <SelectTrigger aria-label="בן / בת">
-                  <SelectValue placeholder="בחירה" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="m">בן</SelectItem>
-                  <SelectItem value="f">בת</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label>מוסד</Label>
-              <Select value={f.track} onValueChange={(v) => set("track", v)}>
-                <SelectTrigger aria-label="מוסד">
-                  <SelectValue placeholder="עוד לא ידוע" />
-                </SelectTrigger>
-                <SelectContent>
-                  {activeTracks.map((i) => (
-                    <SelectItem key={i.key} value={i.key}>
-                      {i.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="qi-city">עיר</Label>
-              <Input id="qi-city" value={f.city} onChange={(e) => set("city", e.target.value)} />
-            </div>
-          </fieldset>
+          <div className="grid grid-cols-2 gap-3 rounded-xl bg-primary/5 border border-primary/20 p-3">
+            {pick(
+              "track",
+              "מוסד",
+              activeTracks.map((i) => [i.key, i.name]),
+              "עוד לא ידוע",
+            )}
+            {pick(
+              "yearId",
+              "לשנת",
+              yearOptions.map((y) => [y.id, yearLabel(y.id)]),
+            )}
+          </div>
 
-          <fieldset className="grid grid-cols-2 gap-3">
-            <legend className="text-xs font-bold text-muted-foreground mb-2 col-span-2">מי התקשר</legend>
-            <div className="col-span-2 flex gap-2">
-              {(["father", "mother"] as const).map((c) => (
-                <Button key={c} type="button" size="sm" variant={f.caller === c ? "default" : "outline"} onClick={() => set("caller", c)}>
-                  {c === "father" ? "אבא" : "אמא"}
-                </Button>
-              ))}
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="qi-parent">שם ההורה</Label>
-              <Input id="qi-parent" value={f.parentName} onChange={(e) => set("parentName", e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="qi-phone">טלפון *</Label>
-              <Input id="qi-phone" dir="ltr" inputMode="tel" value={f.phone} onChange={(e) => set("phone", e.target.value)} />
-            </div>
-            <div className="space-y-1 col-span-2">
-              <Label>איך הגיע אלינו</Label>
-              <Select value={f.source} onValueChange={(v) => set("source", v)}>
-                <SelectTrigger aria-label="איך הגיע אלינו">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {INQUIRY_SOURCE_PICK.map((k) => (
-                    <SelectItem key={k} value={k}>
-                      {INQUIRY_SOURCE_LABELS[k]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </fieldset>
+          <div className="grid grid-cols-2 gap-3">
+            {text("firstName", "שם", { autoFocus: true })}
+            {text("lastName", "משפחה")}
+            {pick(
+              "grade",
+              "כיתה",
+              GRADES.map((g) => [String(g), GRADE_LABEL[g]]),
+            )}
+            {text("city", "עיר")}
+            {pick("gender", "בן / בת", [
+              ["m", "בן"],
+              ["f", "בת"],
+            ])}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            {text("motherName", "שם האמא")}
+            {text("motherPhone", "טלפון אמא", { dir: "ltr", inputMode: "tel" })}
+            {text("fatherName", "שם האבא")}
+            {text("fatherPhone", "טלפון אבא", { dir: "ltr", inputMode: "tel" })}
+          </div>
 
           {dupes.length > 0 && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 p-3 text-sm" data-testid="quick-inquiry-dupe">
@@ -243,20 +305,55 @@ export const QuickInquiry = ({ open, onClose, onOpenFamily }: { open: boolean; o
             </div>
           )}
 
+          {pick(
+            "stage",
+            "סטטוס",
+            ALL_STAGES.filter((s) => s !== "complete").map((s) => [s, STAGE_LABELS[s]]),
+          )}
           <div className="space-y-1">
-            <Label htmlFor="qi-summary">על מה דיברנו</Label>
-            <Textarea id="qi-summary" rows={3} value={f.summary} onChange={(e) => set("summary", e.target.value)} placeholder="מה ביקשו, שאלות, מה סיכמנו…" />
+            <Label htmlFor="qi-notes">הערות</Label>
+            <Textarea id="qi-notes" rows={3} value={f.notes} onChange={(e) => set("notes", e.target.value)} placeholder="מה ביקשו, שאלות, מה סיכמנו…" />
           </div>
-          <div className="space-y-1">
-            <Label htmlFor="qi-followup">לחזור אליהם בתאריך</Label>
-            <Input id="qi-followup" type="date" value={f.followup} onChange={(e) => set("followup", e.target.value)} className="w-48" />
+
+          <div className="grid grid-cols-2 gap-3">
+            {text("medication", "טיפול תרופתי", { placeholder: "אין / שם התרופה" })}
+            {text("allergies", "אלרגיות", { placeholder: "אין / למה" })}
+            {pick(
+              "placementCommittee",
+              "ועדת השמה",
+              Object.entries(PLACEMENT_LABELS),
+            )}
+            {text("diagnoses", "אבחונים", { placeholder: "אין / איזה" })}
+            {pick(
+              "welfareKnown",
+              "מוכרים ברווחה",
+              Object.entries(WELFARE_LABELS),
+            )}
+            {text("commute", "דרך הגעה", { list: "qi-commute", placeholder: "הסעה / תחבורה ציבורית…" })}
+            <datalist id="qi-commute">
+              {COMMUTE_SUGGESTIONS.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            {pick(
+              "source",
+              "איך שמעו עלינו",
+              INQUIRY_SOURCE_PICK.map((k) => [k, INQUIRY_SOURCE_LABELS[k]]),
+            )}
+            {text("followup", "לחזור אליהם בתאריך", { type: "date" })}
           </div>
           <p className="text-[11px] text-muted-foreground">נרשם ע״י {profile?.full_name || "—"}. השיחה נשמרת ביומן של התלמיד/ה.</p>
         </div>
 
-        <div className="flex gap-2 pt-2">
+        <div className="flex flex-wrap gap-2 pt-2">
           <Button onClick={save} disabled={saving} className="flex-1" data-testid="quick-inquiry-save">
-            {saving && <Loader2 className="animate-spin" size={16} />} שמירה כמתעניין
+            {saving && <Loader2 className="animate-spin" size={16} />} שמירה
+          </Button>
+          <Button variant="outline" onClick={copy} disabled={saving} title="מעתיק את הכרטיס כהודעה, להעביר בוואטסאפ">
+            <Copy size={15} /> העתקה לוואטסאפ
           </Button>
           <Button variant="ghost" onClick={onClose} disabled={saving}>
             ביטול

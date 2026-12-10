@@ -70,6 +70,8 @@ export const DecisionBox = ({ family, className }: { family: Family; className?:
       startDate: start || undefined,
       endDate: end || undefined,
     };
+    // turned down / left: an open "asked for a new date" request is no longer relevant
+    if ((outcome === "rejected" || outcome === "not_suitable" || outcome === "left") && family.rsvpStatus === "reschedule_requested") patch.rsvpStatus = "pending";
     setBusy(true);
     try {
       if (getFamily(family.id)) await updateFamily(family.id, patch);

@@ -9,7 +9,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { toast } from "sonner";
 import {
   CAMP_LABELS,
+  COMMUTE_SUGGESTIONS,
   GENDER_LABELS,
+  PLACEMENT_LABELS,
+  WELFARE_LABELS,
   HMO_LABELS,
   OUTCOME_LABELS,
   OUTCOME_ORDER,
@@ -109,6 +112,36 @@ export const StudentExtraFields = ({ d, setD, birthDate, setBirthDate }: { d: De
     </F>
     <F label="שיוך דתי">
       <Pick d={d} setD={setD} k="religious" options={RELIGIOUS_LABELS} />
+    </F>
+  </div>
+);
+
+/* ------------------------------ background (inquiry card) ------------------------------ */
+
+export const BackgroundFields = ({ d, setD }: { d: DetailsState; setD: SetD }) => (
+  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <F label="טיפול תרופתי">
+      <Txt d={d} setD={setD} k="medication" placeholder="אין / שם התרופה" />
+    </F>
+    <F label="אלרגיות">
+      <Txt d={d} setD={setD} k="allergies" placeholder="אין / למה" />
+    </F>
+    <F label="ועדת השמה">
+      <Pick d={d} setD={setD} k="placementCommittee" options={PLACEMENT_LABELS} />
+    </F>
+    <F label="אבחונים">
+      <Txt d={d} setD={setD} k="diagnoses" placeholder="אין / איזה אבחון" />
+    </F>
+    <F label="מוכרים ברווחה">
+      <Pick d={d} setD={setD} k="welfareKnown" options={WELFARE_LABELS} />
+    </F>
+    <F label="דרך הגעה למוסד">
+      <Txt d={d} setD={setD} k="commute" list="commute-options" placeholder="הסעה / תחבורה ציבורית…" />
+      <datalist id="commute-options">
+        {COMMUTE_SUGGESTIONS.map((c) => (
+          <option key={c} value={c} />
+        ))}
+      </datalist>
     </F>
   </div>
 );

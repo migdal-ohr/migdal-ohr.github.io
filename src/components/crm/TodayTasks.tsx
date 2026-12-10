@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useCrm } from "@/store/crmStore";
-import { Family, GRADE_LABEL, getMissingDocuments } from "@/types/crm";
+import { Family, GRADE_LABEL, getMissingDocuments, isClosedOutcome } from "@/types/crm";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -35,14 +35,16 @@ interface Props {
   onOpenFamily: (id: string) => void;
   /** open a specific tab (e.g. from the "asked for a new date" alert) */
   focus?: Priority | null;
+  /** changes on every request, so the same tab can be asked for again */
+  focusKey?: number;
   onRound?: { tomorrow?: () => void; docs?: () => void };
 }
 
-export const TodayTasks = ({ onOpenFamily, focus, onRound }: Props) => {
+export const TodayTasks = ({ onOpenFamily, focus, focusKey, onRound }: Props) => {
   const [tab, setTab] = useState<Priority>(1);
   useEffect(() => {
     if (focus) setTab(focus);
-  }, [focus]);
+  }, [focus, focusKey]);
   const { families, appointments } = useCrm();
   const [dismissed, setDismissed] = useState<Record<string, boolean>>(() => {
     try {
@@ -75,7 +77,7 @@ export const TodayTasks = ({ onOpenFamily, focus, onRound }: Props) => {
     const time = (iso: string) => new Date(iso).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
 
     for (const f of families) {
-      if (f.rsvpStatus === "reschedule_requested") {
+      if (f.rsvpStatus === "reschedule_requested" && !isClosedOutcome(f)) {
         list.push({
           id: `p1-${f.id}-${f.updatedAt ?? ""}`,
           familyId: f.id,
@@ -89,7 +91,7 @@ export const TodayTasks = ({ onOpenFamily, focus, onRound }: Props) => {
     for (const a of appointments) {
       const d = new Date(a.date);
       const f = familyById.get(a.familyId);
-      if (!f) continue;
+      if (!f || isClosedOutcome(f)) continue;
       const rsvp = buildRsvpUrl(f.rsvpToken);
       if (isSameDay(d, today)) {
         list.push({
@@ -129,7 +131,7 @@ export const TodayTasks = ({ onOpenFamily, focus, onRound }: Props) => {
     const slots = load < 8 ? 3 : load < 15 ? 2 : 1;
     const weekMs = 7 * 86400000;
     families
-      .filter((f) => f.stage === "persuasion")
+      .filter((f) => f.stage === "persuasion" && !isClosedOutcome(f))
       .filter((f) => Date.now() - +new Date(f.updatedAt ?? f.createdAt) > weekMs)
       .sort((a, b) => +new Date(a.updatedAt ?? a.createdAt) - +new Date(b.updatedAt ?? b.createdAt))
       .slice(0, slots)

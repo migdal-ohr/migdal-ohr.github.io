@@ -5,7 +5,7 @@ import { Calendar, Users, AlertTriangle, Clock, UserPlus, CalendarX, CheckCircle
 import { SlipScanDialog } from "./scan/SlipScanDialog";
 import { YearOverYearBar } from "./stats/YearOverYear";
 import { useCrm } from "@/store/crmStore";
-import { GRADE_LABEL, STATION_ORDER, RegistrationTrack, REGISTRATION_TRACK_LABELS, REGISTRATION_TRACK_ORDER, getMissingDocuments } from "@/types/crm";
+import { GRADE_LABEL, STATION_ORDER, RegistrationTrack, REGISTRATION_TRACK_LABELS, REGISTRATION_TRACK_ORDER, getMissingDocuments, isClosedOutcome } from "@/types/crm";
 import { Button } from "@/components/ui/button";
 import { hebrewDate, isSameDay } from "@/lib/dates";
 import { matchesTrack } from "./SearchBar";
@@ -35,7 +35,12 @@ export const Dashboard = ({ onOpenFamily, onAddStudent, onNavigate }: Props) => 
   const { families, appointments, getFamily } = useCrm();
   const can = useCan();
   const [trackFilter, setTrackFilter] = useState<RegistrationTrack | "all">("all");
-  const [focus, setFocus] = useState<Priority | null>(null);
+  const [focusReq, setFocusReq] = useState<{ p: Priority; n: number } | null>(null);
+  // open a tab of today's tasks and bring it into view (works on repeated clicks too)
+  const setFocus = (p: Priority) => {
+    setFocusReq((r) => ({ p, n: (r?.n ?? 0) + 1 }));
+    setTimeout(() => document.getElementById("today-tasks")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
   const [queue, setQueue] = useState<null | "tomorrow" | "docs">(null);
   const [scanOpen, setScanOpen] = useState(false);
 
@@ -49,18 +54,19 @@ export const Dashboard = ({ onOpenFamily, onAddStudent, onNavigate }: Props) => 
     [appointments, filteredIds, today.toDateString()],
   );
 
-  const inPipeline = filteredFamilies.filter((f) => f.stage !== "complete" && f.stage !== "persuasion").length;
+  const inPipeline = filteredFamilies.filter((f) => f.stage !== "complete" && f.stage !== "persuasion" && !isClosedOutcome(f)).length;
   const complete = filteredFamilies.filter((f) => f.stage === "complete").length;
   const missingDocs = useMemo(
     () =>
       filteredFamilies
-        .filter((f) => f.stage !== "complete" && f.stage !== "persuasion" && f.stage !== "leads")
+        .filter((f) => f.stage !== "complete" && f.stage !== "persuasion" && f.stage !== "leads" && !isClosedOutcome(f))
         .map((f) => ({ f, missing: getMissingDocuments(f).length }))
         .filter((x) => x.missing > 0)
         .sort((a, b) => b.missing - a.missing),
     [filteredFamilies],
   );
-  const reschedule = filteredFamilies.filter((f) => f.rsvpStatus === "reschedule_requested");
+  // a student who was turned down / left needs no new date
+  const reschedule = filteredFamilies.filter((f) => f.rsvpStatus === "reschedule_requested" && !isClosedOutcome(f));
   const tomorrowFamilies = useMemo(() => {
     const t = addDays(startOfDay(new Date()), 1);
     return appointments
@@ -131,7 +137,8 @@ export const Dashboard = ({ onOpenFamily, onAddStudent, onNavigate }: Props) => 
       {reschedule.length > 0 && (
         <button
           type="button"
-          onClick={() => setFocus(1)}
+          onClick={() => (reschedule.length === 1 ? onOpenFamily(reschedule[0].id) : setFocus(1))}
+          data-testid="reschedule-banner"
           className="w-full flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-2.5 text-sm text-destructive hover:bg-destructive/10 text-right"
         >
           <CalendarX size={17} />
@@ -144,10 +151,11 @@ export const Dashboard = ({ onOpenFamily, onAddStudent, onNavigate }: Props) => 
       <RiskPanel onOpenFamily={onOpenFamily} ids={trackFilter === "all" ? undefined : filteredIds} />
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
-        <div className="lg:col-span-3">
+        <div className="lg:col-span-3 scroll-mt-20" id="today-tasks">
           <TodayTasks
             onOpenFamily={onOpenFamily}
-            focus={focus}
+            focus={focusReq?.p ?? null}
+            focusKey={focusReq?.n}
             onRound={
               can.edit
                 ? {
