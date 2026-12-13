@@ -49,6 +49,7 @@ const empty = {
   medication: "",
   allergies: "",
   placementCommittee: "",
+  placementDetail: "",
   diagnoses: "",
   welfareKnown: "",
   source: "phone",
@@ -125,7 +126,7 @@ export const QuickInquiry = ({ open, onClose, onOpenFamily }: { open: boolean; o
       `*הערות:* ${f.notes}`,
       `*טיפול תרופתי:* ${f.medication}`,
       `*אלרגיות:* ${f.allergies}`,
-      `*ועדת השמה:* ${f.placementCommittee ? PLACEMENT_LABELS[f.placementCommittee] : ""}`,
+      `*ועדת השמה:* ${[f.placementCommittee ? PLACEMENT_LABELS[f.placementCommittee] : "", f.placementDetail].filter(Boolean).join(" · ")}`,
       `*אבחונים:* ${f.diagnoses}`,
       `*מוכרים ברווחה:* ${f.welfareKnown ? WELFARE_LABELS[f.welfareKnown] : ""}`,
       `*דרך הגעה:* ${[INQUIRY_SOURCE_LABELS[f.source] ?? "", recruiterName(f.recruiterId)].filter(Boolean).join(" — ")}`,
@@ -166,6 +167,7 @@ export const QuickInquiry = ({ open, onClose, onOpenFamily }: { open: boolean; o
         medication: t(f.medication),
         allergies: t(f.allergies),
         placementCommittee: f.placementCommittee || undefined,
+        placementDetail: f.placementDetail.trim() || undefined,
         diagnoses: t(f.diagnoses),
         welfareKnown: f.welfareKnown || undefined,
         recruiterId: f.source === "recruiter" && f.recruiterId ? f.recruiterId : undefined,
@@ -326,6 +328,7 @@ export const QuickInquiry = ({ open, onClose, onOpenFamily }: { open: boolean; o
               "ועדת השמה",
               Object.entries(PLACEMENT_LABELS),
             )}
+            {text("placementDetail", "אפיון ועדת השמה", { placeholder: "55 / 58 / סל שעות" })}
             {text("diagnoses", "אבחונים", { placeholder: "אין / איזה" })}
             {pick(
               "welfareKnown",

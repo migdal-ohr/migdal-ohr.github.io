@@ -136,7 +136,7 @@ export const INQUIRY_SOURCE_LABELS: Record<string, string> = {
 };
 
 /** Background questions of the inquiry card. */
-export const PLACEMENT_LABELS: Record<string, string> = { no: "לא", yes: "כן, עבר ועדת השמה", pending: "בתהליך" };
+export const PLACEMENT_LABELS: Record<string, string> = { no: "לא", yes: "כן", pending: "בתהליך" };
 export const WELFARE_LABELS: Record<string, string> = { no: "לא", yes: "כן, מוכרים ברווחה" };
 
 /** The background lines that have a value, ready to show. */
@@ -145,7 +145,7 @@ export const backgroundRows = (f: Partial<Family>): [string, string][] =>
     [
       ["טיפול תרופתי", f.medication],
       ["אלרגיות", f.allergies],
-      ["ועדת השמה", f.placementCommittee && (PLACEMENT_LABELS[f.placementCommittee] ?? f.placementCommittee)],
+      ["ועדת השמה", [f.placementCommittee && (PLACEMENT_LABELS[f.placementCommittee] ?? f.placementCommittee), f.placementDetail].filter(Boolean).join(" · ")],
       ["אבחונים", f.diagnoses],
       ["מוכרים ברווחה", f.welfareKnown && (WELFARE_LABELS[f.welfareKnown] ?? f.welfareKnown)],
     ] as [string, string | undefined][]
@@ -183,7 +183,7 @@ export const DETAIL_KEYS = [
   "siblingsCount", "prevCity", "prevSchool", "prevSchoolSymbol", "prevGrade",
   "recruiterId", "outcome", "startDate", "endDate", "campStatus", "familyGroup",
   "outcomeReason", "outcomeNote", "outcomeAt", "outcomeBy", "inquirySource",
-  "medication", "allergies", "placementCommittee", "diagnoses", "welfareKnown",
+  "medication", "allergies", "placementCommittee", "placementDetail", "diagnoses", "welfareKnown",
 ] as const;
 export type DetailKey = (typeof DETAIL_KEYS)[number];
 export type StudentDetails = Partial<Record<DetailKey, string | number | boolean | null>>;
@@ -389,6 +389,8 @@ export interface Family {
   medication?: string;
   allergies?: string;
   placementCommittee?: string;
+  /** אפיון / סל: 55, 58, סל שעות אישי… */
+  placementDetail?: string;
   diagnoses?: string;
   welfareKnown?: string;
   startDate?: string;

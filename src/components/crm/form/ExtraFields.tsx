@@ -130,6 +130,9 @@ export const BackgroundFields = ({ d, setD }: { d: DetailsState; setD: SetD }) =
     <F label="ועדת השמה">
       <Pick d={d} setD={setD} k="placementCommittee" options={PLACEMENT_LABELS} />
     </F>
+    <F label="אפיון ועדת השמה">
+      <Txt d={d} setD={setD} k="placementDetail" placeholder="55 / 58 / סל שעות אישי" />
+    </F>
     <F label="אבחונים">
       <Txt d={d} setD={setD} k="diagnoses" placeholder="אין / איזה אבחון" />
     </F>
