@@ -1,6 +1,6 @@
 /** Official forms (Ministry of Education, bank): the original page as-is, with the student's details printed in place. */
 import type { FormCtx, FormDef } from "../types";
-import { at, atMark } from "../h";
+import { at, atMark, esc } from "../h";
 
 /** the parent who signs (father, otherwise mother) */
 const signer = (c: FormCtx) => (c.father.name ? { ...c.father, last: c.s.last } : { ...c.mother, last: c.s.last });
@@ -205,6 +205,10 @@ export const annualHealth: FormDef = {
       {
         bg: "annualHealth-1",
         html: [
+          // the scanned form says "לשנה"ל תשפ"ו": cover the old year and print the school year on screen
+          c.year
+            ? `<div class="ov" style="left:33%;top:26.6%;width:15.6%;height:4.1%;transform:none;background:#fff;display:flex;align-items:center;justify-content:center;padding-right:10px;box-sizing:border-box;font:italic 800 40px 'David Libre','Frank Ruhl Libre',David,serif;color:#5a5a5a">${esc(c.year)}</div>`
+            : "",
           at(56, 59.1, c.s.full, { w: 15.5, center: true, size: sz }),
           at(44, 59.1, c.s.id, { w: 10, center: true, size: 12 }),
           at(34.5, 59.1, c.s.gradeLetter, { w: 6, center: true, size: sz }),
