@@ -1,5 +1,5 @@
 import type { FormDef } from "../types";
-import { backgroundRows } from "@/types/crm";
+import { PLACEMENT_LABELS, WELFARE_LABELS } from "@/types/crm";
 import { asset } from "../engine";
 import { cb, esc, grid, lines, sec } from "../h";
 
@@ -88,10 +88,19 @@ ${grid([
           ],
         ])}</td></tr></table>
 ${sec("ה. הערות")}<div class="val" style="min-height:44px;font-size:13px;white-space:pre-wrap">${esc(c.notes.slice(0, 500))}</div>
-${sec("ו. אבחונים / ועדת השמה / טיפול תרופתי / רווחה")}${(() => {
-  const rows = backgroundRows(c.f);
-  return rows.length ? `<div class="val" style="font-size:13px">${rows.map(([l, v]) => `<b>${esc(l)}:</b> ${esc(v)}`).join(" &nbsp;·&nbsp; ")}</div>` : lines(2);
-})()}
+${sec("ו. אבחונים / ועדת השמה / טיפול תרופתי / רווחה")}
+${grid([
+  [
+    { l: "אבחונים", v: c.f.diagnoses ?? "", span: 2 },
+    { l: "ועדת השמה", v: c.f.placementCommittee ? PLACEMENT_LABELS[c.f.placementCommittee] ?? c.f.placementCommittee : "" },
+    { l: "אפיון ועדת השמה", v: c.f.placementDetail ?? "" },
+  ],
+  [
+    { l: "טיפול תרופתי קבוע", v: c.f.medication ?? "", span: 2 },
+    { l: "אלרגיות", v: c.f.allergies ?? "" },
+    { l: "מוכרים ברווחה", v: c.f.welfareKnown ? WELFARE_LABELS[c.f.welfareKnown] ?? c.f.welfareKnown : "" },
+  ],
+])}
 ${sec("ח. החלטה ותאריכים")}
 ${grid([
   [
