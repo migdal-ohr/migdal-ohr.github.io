@@ -88,7 +88,7 @@ ${grid([
           ],
         ])}</td></tr></table>
 ${sec("ה. הערות")}<div class="val" style="min-height:44px;font-size:13px;white-space:pre-wrap">${esc(c.notes.slice(0, 500))}</div>
-${sec("ו. אבחונים / ועדת השמה / טיפול תרופתי / רווחה")}
+${sec("ו. אבחונים / ועדת השמה / טיפול תרופתי")}
 ${grid([
   [
     { l: "אבחונים", v: c.f.diagnoses ?? "", span: 2 },
@@ -97,8 +97,14 @@ ${grid([
   ],
   [
     { l: "טיפול תרופתי קבוע", v: c.f.medication ?? "", span: 2 },
-    { l: "אלרגיות", v: c.f.allergies ?? "" },
+    { l: "אלרגיות", v: c.f.allergies ?? "", span: 2 },
+  ],
+])}
+${sec("רווחה")}
+${grid([
+  [
     { l: "מוכרים ברווחה", v: c.f.welfareKnown ? WELFARE_LABELS[c.f.welfareKnown] ?? c.f.welfareKnown : "" },
+    { l: "עו״ס מטפל/ת / פרטים", v: c.f.welfareNote ?? "", span: 3 },
   ],
 ])}
 ${sec("ח. החלטה ותאריכים")}

@@ -1,3 +1,4 @@
+import { DiagnosesPicker } from "./DiagnosesPicker";
 import { useMemo, useState } from "react";
 import { Copy, Plus, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -133,11 +134,15 @@ export const BackgroundFields = ({ d, setD }: { d: DetailsState; setD: SetD }) =
     <F label="אפיון ועדת השמה">
       <Txt d={d} setD={setD} k="placementDetail" placeholder="55 / 58 / סל שעות אישי" />
     </F>
-    <F label="אבחונים">
-      <Txt d={d} setD={setD} k="diagnoses" placeholder="אין / איזה אבחון" />
+    <F label="אבחונים (אפשר לבחור כמה)" className="sm:col-span-2">
+      <DiagnosesPicker value={(d.diagnoses as string) ?? ""} onChange={(v) => setD("diagnoses", v || null)} />
     </F>
+    <div className="sm:col-span-2 border-t pt-3 text-sm font-semibold">רווחה</div>
     <F label="מוכרים ברווחה">
       <Pick d={d} setD={setD} k="welfareKnown" options={WELFARE_LABELS} />
+    </F>
+    <F label="עו״ס מטפל/ת / פרטים">
+      <Txt d={d} setD={setD} k="welfareNote" placeholder="שם העו״ס, טלפון, לשכה" />
     </F>
     <F label="דרך הגעה">
       <Pick d={d} setD={setD} k="inquirySource" options={Object.fromEntries(INQUIRY_SOURCE_PICK.map((k) => [k, INQUIRY_SOURCE_LABELS[k]]))} />

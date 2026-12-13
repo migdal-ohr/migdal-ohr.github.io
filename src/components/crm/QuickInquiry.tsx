@@ -1,3 +1,4 @@
+import { DiagnosesPicker } from "@/components/crm/form/DiagnosesPicker";
 import { useRegistrarName } from "@/forms/settings";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Copy, Loader2, PhoneIncoming } from "lucide-react";
@@ -329,7 +330,10 @@ export const QuickInquiry = ({ open, onClose, onOpenFamily }: { open: boolean; o
               Object.entries(PLACEMENT_LABELS),
             )}
             {text("placementDetail", "אפיון ועדת השמה", { placeholder: "55 / 58 / סל שעות" })}
-            {text("diagnoses", "אבחונים", { placeholder: "אין / איזה" })}
+            <div className="space-y-1 col-span-2">
+              <Label>אבחונים (אפשר לבחור כמה)</Label>
+              <DiagnosesPicker value={f.diagnoses} onChange={(v) => set("diagnoses", v)} />
+            </div>
             {pick(
               "welfareKnown",
               "מוכרים ברווחה",

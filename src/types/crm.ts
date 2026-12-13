@@ -137,19 +137,25 @@ export const INQUIRY_SOURCE_LABELS: Record<string, string> = {
 
 /** Background questions of the inquiry card. */
 export const PLACEMENT_LABELS: Record<string, string> = { no: "לא", yes: "כן", pending: "בתהליך" };
-export const WELFARE_LABELS: Record<string, string> = { no: "לא", yes: "כן, מוכרים ברווחה" };
+export const WELFARE_LABELS: Record<string, string> = { no: "לא", yes: "כן" };
 
-/** The background lines that have a value, ready to show. */
-export const backgroundRows = (f: Partial<Family>): [string, string][] =>
-  (
-    [
-      ["טיפול תרופתי", f.medication],
-      ["אלרגיות", f.allergies],
-      ["ועדת השמה", [f.placementCommittee && (PLACEMENT_LABELS[f.placementCommittee] ?? f.placementCommittee), f.placementDetail].filter(Boolean).join(" · ")],
-      ["אבחונים", f.diagnoses],
-      ["מוכרים ברווחה", f.welfareKnown && (WELFARE_LABELS[f.welfareKnown] ?? f.welfareKnown)],
-    ] as [string, string | undefined][]
-  ).filter((r): r is [string, string] => !!r[1]);
+const filled = (rows: [string, string | undefined][]) => rows.filter((r): r is [string, string] => !!r[1]);
+/** Diagnoses, placement committee and health — that have a value, ready to show. */
+export const healthRows = (f: Partial<Family>): [string, string][] =>
+  filled([
+    ["אבחונים", f.diagnoses],
+    ["ועדת השמה", [f.placementCommittee && (PLACEMENT_LABELS[f.placementCommittee] ?? f.placementCommittee), f.placementDetail].filter(Boolean).join(" · ")],
+    ["טיפול תרופתי", f.medication],
+    ["אלרגיות", f.allergies],
+  ]);
+/** Welfare — a separate criterion, not related to diagnoses / placement. */
+export const welfareRows = (f: Partial<Family>): [string, string][] =>
+  filled([
+    ["מוכרים ברווחה", f.welfareKnown && (WELFARE_LABELS[f.welfareKnown] ?? f.welfareKnown)],
+    ["עו״ס", f.welfareNote],
+  ]);
+/** All background lines (health + welfare). */
+export const backgroundRows = (f: Partial<Family>): [string, string][] => [...healthRows(f), ...welfareRows(f)];
 
 /** A decision that ends the process: no more reminders or tasks for this student. */
 export const isClosedOutcome = (f: { outcome?: string; isArchived?: boolean }) =>
@@ -183,7 +189,7 @@ export const DETAIL_KEYS = [
   "siblingsCount", "prevCity", "prevSchool", "prevSchoolSymbol", "prevGrade",
   "recruiterId", "outcome", "startDate", "endDate", "campStatus", "familyGroup",
   "outcomeReason", "outcomeNote", "outcomeAt", "outcomeBy", "inquirySource",
-  "medication", "allergies", "placementCommittee", "placementDetail", "diagnoses", "welfareKnown",
+  "medication", "allergies", "placementCommittee", "placementDetail", "diagnoses", "welfareKnown", "welfareNote",
 ] as const;
 export type DetailKey = (typeof DETAIL_KEYS)[number];
 export type StudentDetails = Partial<Record<DetailKey, string | number | boolean | null>>;
@@ -391,6 +397,7 @@ export interface Family {
   placementCommittee?: string;
   /** אפיון / סל: 55, 58, סל שעות אישי… */
   placementDetail?: string;
+  welfareNote?: string;
   diagnoses?: string;
   welfareKnown?: string;
   startDate?: string;

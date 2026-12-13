@@ -1,8 +1,8 @@
-import { AlertTriangle, CheckCircle2, HeartPulse, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, HandHeart, HeartPulse, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useLikelyDuplicates } from "@/lib/duplicates";
-import { Family, GRADE_LABEL, OUTCOME_LABELS, Outcome, STAGE_LABELS, backgroundRows } from "@/types/crm";
+import { Family, GRADE_LABEL, OUTCOME_LABELS, Outcome, STAGE_LABELS, healthRows, welfareRows } from "@/types/crm";
 
 const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("he-IL") : "");
 
@@ -36,23 +36,40 @@ export const OutcomeBanner = ({ family }: { family: Family }) => {
 };
 
 /** Health, welfare and commute answers from the inquiry card. */
+const RowsList = ({ rows, one }: { rows: [string, string][]; one?: boolean }) => (
+  <dl className={`grid grid-cols-1 ${one ? "" : "sm:grid-cols-2"} gap-x-4 gap-y-1.5 text-sm`}>
+    {rows.map(([l, v]) => (
+      <div key={l} className="flex gap-2">
+        <dt className="text-muted-foreground shrink-0">{l}:</dt>
+        <dd className="font-medium">{v}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
 export const BackgroundBox = ({ family }: { family: Family }) => {
-  const rows = backgroundRows(family);
-  if (!rows.length) return null;
+  const health = healthRows(family);
+  const welfare = welfareRows(family);
+  if (!health.length && !welfare.length) return null;
   return (
-    <section className="rounded-xl border border-border bg-card p-3" data-testid="card-background">
-      <h3 className="flex items-center gap-2 font-semibold text-sm mb-2">
-        <HeartPulse size={16} className="text-primary" /> בריאות ורווחה
-      </h3>
-      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
-        {rows.map(([l, v]) => (
-          <div key={l} className="flex gap-2">
-            <dt className="text-muted-foreground shrink-0">{l}:</dt>
-            <dd className="font-medium">{v}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <div className="grid gap-3 sm:grid-cols-[3fr_2fr]" data-testid="card-background">
+      {health.length > 0 && (
+        <section className="rounded-xl border border-border bg-card p-3" data-testid="card-health">
+          <h3 className="flex items-center gap-2 font-semibold text-sm mb-2">
+            <HeartPulse size={16} className="text-primary" /> אבחונים, ועדת השמה ובריאות
+          </h3>
+          <RowsList rows={health} />
+        </section>
+      )}
+      {welfare.length > 0 && (
+        <section className="rounded-xl border border-border bg-card p-3" data-testid="card-welfare">
+          <h3 className="flex items-center gap-2 font-semibold text-sm mb-2">
+            <HandHeart size={16} className="text-primary" /> רווחה
+          </h3>
+          <RowsList rows={welfare} one />
+        </section>
+      )}
+    </div>
   );
 };
 
