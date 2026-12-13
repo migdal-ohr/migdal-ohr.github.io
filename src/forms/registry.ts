@@ -24,4 +24,6 @@ export const KITS: { id: string; title: string; hint: string; forms: string[] }[
 export interface PrintFormsSettings {
   texts?: Record<string, Record<string, string>>;
   disabled?: string[];
+  /** name printed as the registrar ("שם הרשם"); empty = the user who prints */
+  registrar?: string;
 }

@@ -49,6 +49,7 @@ import {
   getRequiredDocuments,
   sourceLabel,
   backgroundRows,
+  birthCountryOf,
 } from "@/types/crm";
 
 const fmtDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("he-IL") : "");
@@ -277,7 +278,7 @@ export const StudentFile = ({ familyId, onBack }: { familyId: string; onBack: ()
             <Field label="ת״ז" value={f.studentId} />
             <Field label="מין" value={f.gender && GENDER_LABELS[f.gender]} />
             <Field label="תאריך לידה" value={f.birthDate ? `${fmtDate(f.birthDate)} · ${hebrewDate(new Date(f.birthDate))}` : undefined} />
-            <Field label="ארץ לידה" value={f.birthCountry} />
+            <Field label="ארץ לידה" value={birthCountryOf(f)} />
             <Field label="תאריך עלייה" value={fmtDate(f.aliyahDate)} />
             <Field label="קופת חולים" value={f.hmo && HMO_LABELS[f.hmo]} />
             <Field label="שיוך דתי" value={f.religious && RELIGIOUS_LABELS[f.religious]} />

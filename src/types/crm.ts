@@ -492,3 +492,6 @@ export const setInstitutionNames = (list: { key: string; name: string; is_active
   const active = [...list].filter((i) => i.is_active).sort((a, b) => a.sort - b.sort).map((i) => i.key as RegistrationTrack);
   REGISTRATION_TRACK_ORDER.splice(0, REGISTRATION_TRACK_ORDER.length, ...active);
 };
+
+/** Country of birth: Israel unless the office wrote something else. */
+export const birthCountryOf = (f: Pick<Family, "birthCountry">) => f.birthCountry?.trim() || "ישראל";

@@ -1,3 +1,4 @@
+import { useRegistrarName } from "@/forms/settings";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Copy, Loader2, PhoneIncoming } from "lucide-react";
 import { toast } from "sonner";
@@ -62,6 +63,7 @@ const phoneKey = (p?: string) => onlyDigits(p).replace(/^972/, "0").slice(-9);
 export const QuickInquiry = ({ open, onClose, onOpenFamily }: { open: boolean; onClose: () => void; onOpenFamily: (id: string) => void }) => {
   const { families, addFamily } = useCrm();
   const { profile, years, yearId, setYearId } = useSession();
+  const registrar = useRegistrarName(profile?.full_name || "");
   const { institutions } = useInstitutionsList();
   const { recruiters } = useRecruiters();
   const recruiterName = (id: string) => recruiters.find((r) => r.id === id)?.name ?? "";
@@ -347,7 +349,7 @@ export const QuickInquiry = ({ open, onClose, onOpenFamily }: { open: boolean; o
               )}
             {text("followup", "לחזור אליהם בתאריך", { type: "date" })}
           </div>
-          <p className="text-[11px] text-muted-foreground">נרשם ע״י {profile?.full_name || "—"}. השיחה נשמרת ביומן של התלמיד/ה.</p>
+          <p className="text-[11px] text-muted-foreground">נרשם ע״י {registrar || "—"}. השיחה נשמרת ביומן של התלמיד/ה.</p>
         </div>
 
         <div className="flex flex-wrap gap-2 pt-2">

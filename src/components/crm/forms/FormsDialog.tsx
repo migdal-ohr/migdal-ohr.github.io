@@ -49,7 +49,7 @@ export const FormsDialog = ({ families, open, onClose }: { families: Family[]; o
     (async () => {
       const opts = {
         year: selectedYear?.name ?? "",
-        registrar: profile?.full_name || profile?.email || "",
+        registrar: settings.registrar?.trim() || profile?.full_name || profile?.email || "",
         texts: settings.texts ?? {},
         defaults: DEFAULT_TEXTS,
         institutions,
@@ -69,7 +69,7 @@ export const FormsDialog = ({ families, open, onClose }: { families: Family[]; o
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, famKey, settings.texts, institutions.length, recruiters.length]);
+  }, [open, famKey, settings.texts, settings.registrar, institutions.length, recruiters.length]);
 
   const pagesFor = (ids: string[], list: FormCtx[] = ctxs ?? []): FormPage[] =>
     list.flatMap((c) => ids.flatMap((id) => available.find((f) => f.id === id)?.pages(c) ?? []));

@@ -130,6 +130,7 @@ ${grid([
     { l: "שם משפחה", v: c.s.last },
     { l: "שם פרטי", v: c.s.first },
     { l: "מין", v: c.s.gender },
+    { l: "תאריך לידה", v: c.s.birth },
     { l: "ארץ לידה", v: c.s.birthCountry },
     { l: "ת. עלייה", v: c.s.aliyah },
     { l: "אחים", v: c.s.siblings },

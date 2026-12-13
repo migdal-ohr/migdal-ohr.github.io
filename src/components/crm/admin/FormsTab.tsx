@@ -1,3 +1,4 @@
+import { Input } from "@/components/ui/input";
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, RotateCcw, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,7 @@ export const FormsTab = () => {
   const [formId, setFormId] = useState(editable[0]?.id ?? "");
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [disabled, setDisabled] = useState<string[]>([]);
+  const [registrar, setRegistrar] = useState("");
   const [busy, setBusy] = useState(false);
   const [ctx, setCtx] = useState<FormCtx | null>(null);
   const form = FORMS.find((f) => f.id === formId);
@@ -49,7 +51,8 @@ export const FormsTab = () => {
   useEffect(() => {
     if (!loaded) return;
     setDisabled(settings.disabled ?? []);
-  }, [loaded, settings.disabled]);
+    setRegistrar(settings.registrar ?? "");
+  }, [loaded, settings.disabled, settings.registrar]);
   useEffect(() => {
     if (!form) return;
     setDraft(Object.fromEntries((form.texts ?? []).map((t) => [t.key, settings.texts?.[form.id]?.[t.key] ?? t.default])));
@@ -60,7 +63,7 @@ export const FormsTab = () => {
     let alive = true;
     buildCtx(sample, {
       year: selectedYear?.name ?? "",
-      registrar: profile?.full_name ?? "",
+      registrar: settings.registrar?.trim() || profile?.full_name || "",
       texts: {},
       defaults: DEFAULT_TEXTS,
       institutions: [],
@@ -70,7 +73,7 @@ export const FormsTab = () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sample.id]);
+  }, [sample.id, settings.registrar]);
 
   const preview = useMemo(() => {
     if (!ctx || !form) return "";
@@ -78,10 +81,10 @@ export const FormsTab = () => {
     return documentHtml(form.pages(live)).replace("</style>", ".fdoc{zoom:.55}</style>");
   }, [ctx, form, draft]);
 
-  const save = async (next: { texts?: Record<string, Record<string, string>>; disabled?: string[] }) => {
+  const save = async (next: { texts?: Record<string, Record<string, string>>; disabled?: string[]; registrar?: string }) => {
     setBusy(true);
     try {
-      await savePrintFormsSettings({ texts: settings.texts ?? {}, disabled, ...next });
+      await savePrintFormsSettings({ texts: settings.texts ?? {}, disabled: settings.disabled ?? [], registrar: settings.registrar ?? "", ...next });
       await reload();
       toast.success("נשמר. הטפסים יודפסו מעכשיו עם השינוי");
     } catch (e) {
@@ -145,6 +148,19 @@ export const FormsTab = () => {
             </div>
           </div>
           <iframe title="תצוגה מקדימה" srcDoc={preview} className="w-full h-[640px] rounded-xl border bg-muted" />
+        </div>
+      </section>
+
+      <section className="card-elev p-5 space-y-3" data-testid="forms-registrar">
+        <div>
+          <h3 className="font-bold text-lg">שם הרשם בטפסים</h3>
+          <p className="text-sm text-muted-foreground">השם שיודפס ב"שם הרשם" / "נרשם ע״י". אם משאירים ריק, יודפס שם המשתמש שמדפיס.</p>
+        </div>
+        <div className="flex flex-wrap gap-2 items-center">
+          <Input value={registrar} onChange={(e) => setRegistrar(e.target.value)} placeholder={profile?.full_name || "שם הרשם"} className="max-w-xs" aria-label="שם הרשם בטפסים" />
+          <Button variant="outline" onClick={() => save({ registrar: registrar.trim() })} disabled={busy || registrar.trim() === (settings.registrar ?? "")}>
+            <Save size={15} /> שמירת השם
+          </Button>
         </div>
       </section>
 

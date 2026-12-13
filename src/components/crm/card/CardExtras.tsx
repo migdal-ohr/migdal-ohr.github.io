@@ -44,6 +44,7 @@ import {
   REGISTRATION_TRACK_LABELS,
   STAGE_LABELS,
   type Stage,
+  birthCountryOf,
 } from "@/types/crm";
 import { dedupeChildren, fetchFamilyMembers, openStudentAnyYear, type FamilyMember } from "@/lib/family";
 import { StudentAvatar } from "@/components/crm/StudentAvatar";
@@ -150,7 +151,7 @@ export const FullDetailsSection = ({ family, open }: { family: Family; open?: bo
           <Row label="אימייל" value={family.email} />
           <Row label="טלפון בבית" value={family.homePhone} />
           <Row label="נייד התלמיד" value={family.studentMobile} />
-          <Row label="ארץ לידה" value={family.birthCountry} />
+          <Row label="ארץ לידה" value={birthCountryOf(family)} />
           <Row label="תאריך עלייה" value={fmtDate(family.aliyahDate)} />
           <Row label="קופת חולים" value={family.hmo && HMO_LABELS[family.hmo]} />
           {backgroundRows(family).map(([l, v]) => (
