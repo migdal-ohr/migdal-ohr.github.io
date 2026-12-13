@@ -1,4 +1,5 @@
 import type { FormDef } from "../types";
+import { backgroundRows } from "@/types/crm";
 import { asset } from "../engine";
 import { cb, esc, grid, lines, sec } from "../h";
 
@@ -87,7 +88,10 @@ ${grid([
           ],
         ])}</td></tr></table>
 ${sec("ה. הערות")}<div class="val" style="min-height:44px;font-size:13px;white-space:pre-wrap">${esc(c.notes.slice(0, 500))}</div>
-${sec("ו. אבחונים / ועדת השמה / טיפול תרופתי")}${lines(2)}
+${sec("ו. אבחונים / ועדת השמה / טיפול תרופתי / רווחה")}${(() => {
+  const rows = backgroundRows(c.f);
+  return rows.length ? `<div class="val" style="font-size:13px">${rows.map(([l, v]) => `<b>${esc(l)}:</b> ${esc(v)}`).join(" &nbsp;·&nbsp; ")}</div>` : lines(2);
+})()}
 ${sec("ח. החלטה ותאריכים")}
 ${grid([
   [

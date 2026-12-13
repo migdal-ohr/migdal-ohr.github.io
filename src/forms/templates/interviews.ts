@@ -10,6 +10,28 @@ const head = (c: FormCtx, title: string, sub?: string) =>
 const page = (html: string) => ({ letterhead: "gray" as const, html });
 const siblingsAnswer = (c: FormCtx) => (c.s.siblings ? `${c.s.siblings} אחים` : "");
 const married = (c: FormCtx) => c.familyStatus;
+const NONE = /^(אין|לא|-+|no)$/;
+/** what the card already knows about diagnoses / welfare / placement committee / medication */
+const health = (c: FormCtx) => {
+  const f = c.f;
+  const txt = (v?: string) => (v ?? "").trim();
+  const known = (v?: string) => (txt(v) ? !NONE.test(txt(v)) : null);
+  const diag = known(f.diagnoses);
+  const meds = known(f.medication);
+  const pc = f.placementCommittee;
+  return {
+    diag,
+    diagText: diag ? txt(f.diagnoses) : "",
+    welfare: f.welfareKnown === "yes" ? true : f.welfareKnown === "no" ? false : null,
+    placement: pc === "yes" ? true : pc === "no" ? false : null,
+    placementText: [pc === "pending" ? "בתהליך" : "", txt(f.placementDetail)].filter(Boolean).join(" · "),
+    meds,
+    medsText: meds ? txt(f.medication) : "",
+  };
+};
+/** a question whose label holds marked-up "כן / לא", with the known answer printed beside it */
+const qa = (labelHtml: string, answer: string) =>
+  `<table class="qa"><tr><td class="ql">${labelHtml}</td><td class="qv">${answer ? esc(answer) : "&nbsp;"}</td></tr></table>`;
 
 export const parentsQ: FormDef = {
   id: "parentsQ",
@@ -18,6 +40,7 @@ export const parentsQ: FormDef = {
   hint: "2 עמודים",
   pages: (c) => {
     const fs = c.familyStatus;
+    const h = health(c);
     return [
       page(`<h1>שאלון להורים</h1>${sec("פרטים אישיים")}
 <p>${lf("שם פרטי", c.s.first, 90)} ${lf("שם משפחה", c.s.last, 100)} ${lf('ת"ז', c.s.id, 100)} ${lf("עיר", c.s.city, 80)}</p>
@@ -28,12 +51,12 @@ export const parentsQ: FormDef = {
 <p>מצב משפחתי הורים: ${pick(["נשואים", "גרושים", "חד הורי", "אלמן/ה"], fs === "נשואים" ? "נשואים" : fs === "גרושים" ? "גרושים" : fs.startsWith("חד הורי") ? "חד הורי" : fs.startsWith("אלמן") ? "אלמן/ה" : null)}</p>
 <p>במידה וההורים גרושים — בחזקת מי הילד (משפטית)? אבא / אמא</p>
 ${sec("בתי ספר קודמים")}
-${table(["מכיתה", "עד כיתה", 'בי"ס', "עיר", "שם מחנך", "טלפון"], c.prev.school ? [["", c.prev.grade, c.prev.school, c.prev.city, "", ""]] : [], c.prev.school ? 2 : 3, ["8%", "9%", "22%", "15%", "18%", "28%"])}
+${table(["מכיתה", "עד כיתה", 'בי"ס', "עיר", "שם מחנך", "טלפון"], [["א׳", c.prev.school ? c.prev.grade : "", c.prev.school, c.prev.city, "", ""]], 2, ["8%", "9%", "22%", "15%", "18%", "28%"])}
 <p style="margin-top:6px">${lf("קרובי משפחה משמעותיים: שם", "", 120)} ${lf("קירבה", "", 70)} ${lf("טלפון", "", 150)}</p>
-${q("האם עבר אבחון? כן / לא · סוג אבחון, תאריך, שם המכון:")}${q("האם מטופלים / מוכרים ע״י לשכת הרווחה? כן / לא · שם העו״ס המטפל/ת:")}
-${q("האם עבר טיפולים פרא־רפואיים? (רכיבה טיפולית, קלינאית תקשורת, ריפוי בעיסוק, ריפוי בדיבור וכו') כן / לא · פרט:", 1)}${q("האם עבר ועדת השמה / שילוב / גן שפתי? כן / לא · פרט:")}
+${qa(`האם עבר אבחון? ${yn(h.diag)} · סוג אבחון, תאריך, שם המכון:`, h.diagText)}${qa(`האם מטופלים / מוכרים ע״י לשכת הרווחה? ${yn(h.welfare)} · שם העו״ס המטפל/ת:`, "")}
+${q("האם עבר טיפולים פרא־רפואיים? (רכיבה טיפולית, קלינאית תקשורת, ריפוי בעיסוק, ריפוי בדיבור וכו') כן / לא · פרט:", 1)}${qa(`האם עבר ועדת השמה / שילוב / גן שפתי? ${yn(h.placement)} · פרט:`, h.placementText)}
 ${sec("רקע רפואי")}${q("האם קיים רקע רפואי חריג (כגון אשפוזים, ניתוחים וכד')? כן / לא · פרט:")}
-<p>נטילת תרופות? כן / לא (כולל ריטלין / קונצרטה וכד') &nbsp; ${lf("שם התרופה", "", 120)} ${lf("מינון", "", 80)}</p>${q("רגישות לתרופות? כן / לא · פרט:")}${q("מחלה כרונית? כן / לא · פרט:")}`),
+<p>נטילת תרופות? ${yn(h.meds)} (כולל ריטלין / קונצרטה וכד') &nbsp; ${lf("שם התרופה ומינון", h.medsText, 260)}</p>${q("רגישות לתרופות? כן / לא · פרט:")}${q("מחלה כרונית? כן / לא · פרט:")}`),
       page(`${sec("מסמכים מצורפים")}
 <table class="plain">${[
         ["תעודת בית הספר", ""],
