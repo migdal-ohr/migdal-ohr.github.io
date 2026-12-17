@@ -86,6 +86,25 @@ interface Props {
 
 const SS_KEY = "students-table-state";
 
+/** Open the students list with only these filters on (used by the dashboard tiles). Keeps sort, page size and view. */
+export const presetStudentsList = (p: { stage?: Stage; origin?: "form" | "inquiry" | "office"; sortKey?: SortKey; sortDir?: "asc" | "desc" }) => {
+  try {
+    const prev = JSON.parse(sessionStorage.getItem(SS_KEY) || "{}");
+    sessionStorage.setItem(
+      SS_KEY,
+      JSON.stringify({
+        sortKey: p.sortKey ?? prev.sortKey,
+        sortDir: p.sortDir ?? prev.sortDir,
+        pageSize: prev.pageSize,
+        stage: p.stage ?? "all",
+        origin: p.origin ?? "all",
+      }),
+    );
+  } catch {
+    /* ignore */
+  }
+};
+
 export const StudentsTable = ({ onOpenFamily, onAddStudent, preset }: Props) => {
   const { families, archivedFamilies, getAppointment, bulkUpdateStage, bulkArchive } = useCrm();
   const can = useCan();

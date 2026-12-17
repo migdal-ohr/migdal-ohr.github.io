@@ -1,11 +1,12 @@
 import { openQuickInquiry } from "@/components/crm/QuickInquiry";
 import { useMemo, useState } from "react";
 import { useCan } from "@/lib/session";
-import { Calendar, Users, AlertTriangle, Clock, UserPlus, CalendarX, CheckCircle2, ArrowLeft, ScanLine, PhoneIncoming } from "lucide-react";
+import { Calendar, Users, AlertTriangle, Clock, UserPlus, CalendarX, CheckCircle2, ArrowLeft, ScanLine, PhoneIncoming, Link2 } from "lucide-react";
 import { SlipScanDialog } from "./scan/SlipScanDialog";
 import { YearOverYearBar } from "./stats/YearOverYear";
 import { useCrm } from "@/store/crmStore";
-import { GRADE_LABEL, STATION_ORDER, RegistrationTrack, REGISTRATION_TRACK_LABELS, REGISTRATION_TRACK_ORDER, getMissingDocuments, isClosedOutcome } from "@/types/crm";
+import { GRADE_LABEL, STATION_ORDER, RegistrationTrack, REGISTRATION_TRACK_LABELS, REGISTRATION_TRACK_ORDER, getMissingDocuments, isClosedOutcome, filledForm } from "@/types/crm";
+import { presetStudentsList } from "./StudentsTable";
 import { Button } from "@/components/ui/button";
 import { hebrewDate, isSameDay } from "@/lib/dates";
 import { matchesTrack } from "./SearchBar";
@@ -56,6 +57,8 @@ export const Dashboard = ({ onOpenFamily, onAddStudent, onNavigate }: Props) => 
 
   const inPipeline = filteredFamilies.filter((f) => f.stage !== "complete" && f.stage !== "persuasion" && !isClosedOutcome(f)).length;
   const complete = filteredFamilies.filter((f) => f.stage === "complete").length;
+  // filled the parents' form through the link and nobody has moved them on yet
+  const newFromLink = filteredFamilies.filter((f) => filledForm(f) && f.stage === "leads" && !isClosedOutcome(f)).length;
   const missingDocs = useMemo(
     () =>
       filteredFamilies
@@ -123,11 +126,24 @@ export const Dashboard = ({ onOpenFamily, onAddStudent, onNavigate }: Props) => 
         families={queue === "docs" ? missingDocs.map((x) => x.f) : tomorrowFamilies}
       />
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
         <StatCard icon={Calendar} label="פגישות היום" value={todayAppts.length} tone="info" onClick={() => onNavigate?.("calendar")} />
         <StatCard icon={Users} label="בתהליך רישום" value={inPipeline} tone="primary" onClick={() => onNavigate?.("kanban")} />
         <StatCard icon={AlertTriangle} label="חסרים מסמכים" value={missingDocs.length} tone="warning" onClick={() => setFocus(4)} />
         <StatCard icon={CheckCircle2} label="השלימו רישום" value={complete} tone="success" onClick={() => onNavigate?.("stats")} />
+        <StatCard
+          icon={Link2}
+          label="חדשים מהקישור"
+          value={newFromLink}
+          tone="accent"
+          className="col-span-2 md:col-span-1"
+          testId="tile-new-from-link"
+          title="תלמידים שההורים רשמו בעצמם דרך קישור ההרשמה, ועוד לא הועברו לשלב הבא"
+          onClick={() => {
+            presetStudentsList({ stage: "leads", origin: "form", sortKey: "created", sortDir: "desc" });
+            onNavigate?.("students");
+          }}
+        />
       </div>
 
       <YearOverYearBar onClick={() => onNavigate?.("stats")} />
@@ -245,24 +261,33 @@ const StatCard = ({
   value,
   tone,
   onClick,
+  className = "",
+  testId,
+  title,
 }: {
   icon: typeof Calendar;
   label: string;
   value: number;
-  tone: "info" | "primary" | "warning" | "success";
+  tone: "info" | "primary" | "warning" | "success" | "accent";
   onClick?: () => void;
+  className?: string;
+  testId?: string;
+  title?: string;
 }) => {
   const tones: Record<string, string> = {
     info: "bg-info-soft text-info",
     primary: "bg-primary-soft text-primary",
     warning: "bg-warning-soft text-warning",
     success: "bg-success-soft text-success",
+    accent: "bg-accent text-accent-foreground",
   };
   return (
     <button
       type="button"
       onClick={onClick}
-      className="card-elev p-4 flex items-center gap-3 text-right hover:-translate-y-0.5 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      data-testid={testId}
+      title={title}
+      className={`card-elev p-4 flex items-center gap-3 text-right hover:-translate-y-0.5 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${className}`}
     >
       <div className={`size-11 rounded-xl flex items-center justify-center shrink-0 ${tones[tone]}`}>
         <Icon size={26} />
