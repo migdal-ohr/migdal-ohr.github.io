@@ -150,9 +150,9 @@ export const docsToBring: FormDef = {
       {
         letterhead: "gray",
         html: `<h1>מסמכים דרושים לצורך קליטת התלמיד/ה</h1><p class="center small"><b>הורים יקרים שימו לב, ללא השלמת המסמכים הנ"ל לא תהיה אפשרות לתחילת לימודים במסגרתנו!</b></p><p>שם התלמיד/ה: ${fill(c.s.full, 200)} &nbsp; ${lf("מוסד", c.inst.name, 110)}</p>
-<table class="plain" style="margin-top:6px">${items.map((it) => `<tr><td style="width:26px"><span class="cb">☐</span></td><td>${esc(it)}</td></tr>`).join("")}</table>
+<table class="plain" style="margin-top:6px;font-size:16px;line-height:1.4">${items.map((it) => `<tr><td style="width:28px"><span class="cb" style="font-size:18px">☐</span></td><td>${esc(it)}</td></tr>`).join("")}</table>
 ${got.length ? `<p class="small" style="margin-top:8px"><b>כבר התקבלו אצלנו:</b> ${got.map((g) => esc(g.label)).join(" · ")}</p>` : ""}
-<div style="margin-top:12px;border-top:1px solid #999;padding-top:6px"><b>ניתן לשלוח את המסמכים ולקבל מידע נוסף:</b>${paras(c.t("docsToBring", "contact"), "small")}</div>`,
+<div style="margin-top:16px;border-top:2px solid #13306e;padding-top:10px;text-align:center"><p style="font-size:17px;font-weight:800;margin-bottom:6px;text-align:center">ניתן לשלוח את המסמכים ולקבל מידע נוסף:</p><div style="font-size:16px;font-weight:600;color:#0b2a6b;line-height:1.6">${paras(c.t("docsToBring", "contact"), "center")}</div></div>`,
       },
     ];
   },
