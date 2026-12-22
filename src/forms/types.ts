@@ -93,7 +93,8 @@ export interface FormCtx {
   accepted: boolean | null;
   startDate: string;
   endDate: string;
-  tourDate: string;
+  /** date of the registration meeting (פגישת רישום) */
+  meetingDate: string;
   notes: string;
   recruiter: string;
   registrar: string;

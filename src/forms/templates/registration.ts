@@ -82,10 +82,7 @@ ${grid([
             { l: "עולה ל", v: c.s.gradeLetter },
           ],
         ])}${sec("ז. מועדים")}${grid([
-          [
-            { l: "תאריך סיור", v: c.tourDate },
-            { l: "תאריך מבחן", v: "" },
-          ],
+          [{ l: "תאריך פגישת רישום", v: c.meetingDate }],
         ])}</td></tr></table>
 ${sec("ה. הערות")}<div class="val" style="min-height:44px;font-size:13px;white-space:pre-wrap">${esc(c.notes.slice(0, 500))}</div>
 ${sec("ו. אבחונים / ועדת השמה / טיפול תרופתי")}

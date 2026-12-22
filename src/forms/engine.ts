@@ -115,6 +115,20 @@ const waitForAssets = async (doc: Document) => {
   }
 };
 
+/* ------------------------------ double-sided ------------------------------ */
+
+/**
+ * For double-sided printing of several forms in one job: every form (of every student) starts on a
+ * new sheet. A form with an odd number of pages gets an empty back page, so the next form never
+ * lands on its back. Browsers can't switch duplex on from code: the user still picks "two-sided"
+ * once in the print window.
+ */
+export const forDuplex = (forms: FormPage[][]): FormPage[] =>
+  forms.flatMap((pages) => (pages.length % 2 ? [...pages, { html: "", letterhead: "none" as const, landscape: pages[pages.length - 1].landscape }] : pages));
+
+/** how many sheets of paper a set of forms takes, printed double-sided */
+export const sheetCount = (forms: FormPage[][]): number => forms.reduce((n, pages) => n + Math.ceil(pages.length / 2), 0);
+
 /* ------------------------------ print ------------------------------ */
 
 export const printPages = async (pages: FormPage[], title?: string) => {

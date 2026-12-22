@@ -198,7 +198,7 @@ export const annualHealth: FormDef = {
   title: "הצהרת בריאות שנתית (משרד החינוך)",
   group: "official",
   word: false,
-  hint: "3 עמודים, הטופס הרשמי",
+  hint: "4 עמודים, הטופס הרשמי",
   pages: (c) => {
     const p = signer(c);
     return [
@@ -215,6 +215,8 @@ export const annualHealth: FormDef = {
           at(15, 59.1, c.inst.name, { w: 14.5, center: true, size: sz }),
         ].join(""),
       },
+      // questions 2-6 of part א' (chronic problems, medication, sensitivities, EpiPen)
+      { bg: "annualHealth-1b", html: "" },
       { bg: "annualHealth-2", html: "" },
       {
         bg: "annualHealth-3",

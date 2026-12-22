@@ -1,8 +1,8 @@
 /** Everything a form may print about one student, already formatted. */
-import { supabase } from "@/integrations/supabase/client";
-import { api, isDemoMode } from "@/lib/api";
+import { api } from "@/lib/api";
 import { hebrewDate } from "@/lib/dates";
 import {
+  type Appointment,
   EMPLOYMENT_LABELS,
   FAMILY_STATUS_LABELS,
   Family,
@@ -27,6 +27,8 @@ export interface CtxOptions {
   defaults: Record<string, Record<string, string>>;
   institutions: { key: string; name: string; principal: string | null; phone: string | null }[];
   recruiters: { id: string; name: string }[];
+  /** registration meetings (kind "registration"), for the meeting date on the registration form */
+  appointments?: Pick<Appointment, "familyId" | "date">[];
 }
 
 const d = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("he-IL", { day: "2-digit", month: "2-digit", year: "numeric" }) : "");
@@ -52,10 +54,11 @@ const photoOf = async (f: Family): Promise<string | null> => {
   return url ? toDataUrl(url) : null;
 };
 
-const tourOf = async (f: Family): Promise<string> => {
-  if (isDemoMode()) return "";
-  const { data } = await supabase.from("appointments").select("starts_at, attended").eq("student_id", f.id).eq("kind", "tour").order("starts_at", { ascending: false }).limit(1);
-  return d((data as { starts_at: string }[] | null)?.[0]?.starts_at);
+/** the student's registration meeting (פגישת רישום) as set in the system; the latest one if there are several */
+export const meetingOf = (f: Family, appointments: Pick<Appointment, "familyId" | "date">[] = []): string => {
+  const dates = appointments.filter((a) => a.familyId === f.id && a.date).map((a) => a.date);
+  if (!dates.length) return "";
+  return d(dates.reduce((a, b) => (+new Date(b) > +new Date(a) ? b : a)));
 };
 
 const parent = (f: Family, p: "father" | "mother"): ParentInfo => {
@@ -83,7 +86,7 @@ export const fillPlaceholders = (text: string, ctx: Pick<FormCtx, "s" | "year" |
     .replace(/\{תאריך\}/g, ctx.today);
 
 export const buildCtx = async (f: Family, o: CtxOptions): Promise<FormCtx> => {
-  const [photo, tourDate] = await Promise.all([photoOf(f), tourOf(f).catch(() => "")]);
+  const photo = await photoOf(f);
   const instRow = o.institutions.find((i) => i.key === f.registrationTrack);
   const now = new Date();
   const docs = getRequiredDocuments(f).map((x) => ({ key: x.key, label: x.label, received: !!f.documents?.[x.key] }));
@@ -132,7 +135,7 @@ export const buildCtx = async (f: Family, o: CtxOptions): Promise<FormCtx> => {
     accepted: outcome === "accepted" || outcome === "studying" ? true : outcome === "rejected" ? false : null,
     startDate: d(f.startDate),
     endDate: d(f.endDate),
-    tourDate,
+    meetingDate: meetingOf(f, o.appointments),
     notes: str(f.notes),
     recruiter: o.recruiters.find((r) => r.id === f.recruiterId)?.name ?? "",
     registrar: o.registrar,

@@ -3,9 +3,11 @@ import { FileText, Printer, FileDown, FileType, Loader2, MessageSquare, Sparkles
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/lib/session";
+import { useCrm } from "@/store/crmStore";
 import { useInstitutionsList, useRecruiters } from "@/lib/api/extras";
 import { logActivity } from "@/lib/activityLog";
 import { waLink } from "@/lib/whatsapp";
@@ -13,16 +15,36 @@ import type { Family } from "@/types/crm";
 import { FORMS, GROUP_ORDER, DEFAULT_TEXTS, KITS } from "@/forms/registry";
 import { FORM_GROUP_LABELS, type FormCtx, type FormPage } from "@/forms/types";
 import { buildCtx } from "@/forms/context";
-import { documentHtml, downloadBlob, pagesToPdf, pagesToWord, printPages } from "@/forms/engine";
+import { documentHtml, downloadBlob, forDuplex, pagesToPdf, pagesToWord, printPages, sheetCount } from "@/forms/engine";
 import { usePrintFormsSettings } from "@/forms/settings";
 
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").trim();
 
+/** double-sided printing, remembered on this device */
+const DUPLEX_KEY = "forms.duplex";
+const readDuplex = () => {
+  try {
+    return localStorage.getItem(DUPLEX_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
 export const FormsDialog = ({ families, open, onClose }: { families: Family[]; open: boolean; onClose: () => void }) => {
   const { profile, selectedYear } = useSession();
   const { institutions } = useInstitutionsList();
   const { recruiters } = useRecruiters();
+  const { appointments } = useCrm();
+  const [duplex, setDuplexState] = useState(readDuplex);
+  const setDuplex = (on: boolean) => {
+    setDuplexState(on);
+    try {
+      localStorage.setItem(DUPLEX_KEY, on ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+  };
   const { settings } = usePrintFormsSettings(open);
   const [chosen, setChosen] = useState<string[]>([]);
   const [ctxs, setCtxs] = useState<FormCtx[] | null>(null);
@@ -31,6 +53,9 @@ export const FormsDialog = ({ families, open, onClose }: { families: Family[]; o
   const frame = useRef<HTMLIFrameElement>(null);
   const single = families.length === 1 ? families[0] : null;
   const famKey = families.map((f) => `${f.id}:${f.updatedAt ?? ""}`).join(",");
+  const famIds = useMemo(() => new Set(families.map((f) => f.id)), [famKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const meetings = useMemo(() => appointments.filter((a) => famIds.has(a.familyId)), [appointments, famIds]);
+  const meetKey = meetings.map((a) => `${a.familyId}:${a.date}`).join(",");
   const tracks = useMemo(() => [...new Set(families.map((f) => f.registrationTrack).filter(Boolean))] as string[], [families]);
   const available = useMemo(() => FORMS.filter((f) => !settings.disabled?.includes(f.id)), [settings.disabled]);
   const suggested = (id: string) => {
@@ -54,6 +79,7 @@ export const FormsDialog = ({ families, open, onClose }: { families: Family[]; o
         defaults: DEFAULT_TEXTS,
         institutions,
         recruiters,
+        appointments: meetings,
       };
       const out: FormCtx[] = [];
       for (const [i, f] of families.entries()) {
@@ -69,10 +95,14 @@ export const FormsDialog = ({ families, open, onClose }: { families: Family[]; o
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, famKey, settings.texts, settings.registrar, institutions.length, recruiters.length]);
+  }, [open, famKey, settings.texts, settings.registrar, institutions.length, recruiters.length, meetKey]);
 
-  const pagesFor = (ids: string[], list: FormCtx[] = ctxs ?? []): FormPage[] =>
-    list.flatMap((c) => ids.flatMap((id) => available.find((f) => f.id === id)?.pages(c) ?? []));
+  /** one entry per printed form (each picked form for each student), in print order */
+  const formsFor = (ids: string[], list: FormCtx[] = ctxs ?? []): FormPage[][] =>
+    list.flatMap((c) => ids.map((id) => available.find((f) => f.id === id)?.pages(c) ?? []).filter((p) => p.length));
+  const pagesFor = (ids: string[], list: FormCtx[] = ctxs ?? []): FormPage[] => formsFor(ids, list).flat();
+  /** pages for paper: with double-sided on, each form starts on a new sheet */
+  const paperPages = (ids: string[]) => (duplex ? forDuplex(formsFor(ids)) : pagesFor(ids));
 
   // print in the order the forms were picked (a kit keeps its own order)
   const order = (ids: string[]) => ids.filter((id) => available.some((f) => f.id === id));
@@ -99,8 +129,9 @@ export const FormsDialog = ({ families, open, onClose }: { families: Family[]; o
     setBusy(kind);
     try {
       if (kind === "print") {
-        await printPages(pagesFor(ids), fileBase());
-        logIt("הדפסה");
+        await printPages(paperPages(ids), fileBase());
+        logIt(duplex ? "הדפסה דו-צדדית" : "הדפסה");
+        if (duplex) toast.info("בחלון ההדפסה בחרו \"דו-צדדי\" (הדפסה משני צידי הדף)", { duration: 9000 });
       } else if (kind === "word") {
         const wordIds = ids.filter((id) => available.find((f) => f.id === id)?.word !== false);
         if (!wordIds.length) return void toast.error("הטפסים הרשמיים יוצאים רק כ־PDF או להדפסה");
@@ -108,7 +139,7 @@ export const FormsDialog = ({ families, open, onClose }: { families: Family[]; o
         if (wordIds.length < ids.length) toast.info("טפסי משרד החינוך והבנק לא נכללו בקובץ ה־Word (הם יוצאים כ־PDF בלבד)");
         logIt("Word");
       } else {
-        const pages = pagesFor(ids);
+        const pages = kind === "pdf" ? paperPages(ids) : pagesFor(ids);
         const blob = await pagesToPdf(pages, (d, t) => setProgress(`יוצר PDF: עמוד ${d}/${t}`));
         const name = `${fileBase()}.pdf`;
         if (kind === "pdf") {
@@ -137,7 +168,9 @@ export const FormsDialog = ({ families, open, onClose }: { families: Family[]; o
   };
 
   const groups = GROUP_ORDER.map((g) => ({ g, forms: available.filter((f) => f.group === g) })).filter((x) => x.forms.length);
-  const pageCount = ctxs?.length && ids.length ? pagesFor(ids, [ctxs[0]]).length * families.length : 0;
+  const firstForms = ctxs?.length && ids.length ? formsFor(ids, [ctxs[0]]) : [];
+  const pageCount = firstForms.flat().length * families.length;
+  const sheets = sheetCount(firstForms) * families.length;
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -209,7 +242,13 @@ export const FormsDialog = ({ families, open, onClose }: { families: Family[]; o
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 p-3 border-t">
-          <span className="text-sm text-muted-foreground ms-1">{progress || (pageCount ? `${pageCount} עמודים` : "")}</span>
+          <span className="text-sm text-muted-foreground ms-1">
+            {progress || (pageCount ? (duplex ? `${pageCount} עמודים · ${sheets} דפים` : `${pageCount} עמודים`) : "")}
+          </span>
+          <label className="flex items-center gap-2 text-sm cursor-pointer" title="כל טופס מתחיל בדף חדש, וטופס של כמה עמודים מודפס משני הצדדים. בחלון ההדפסה בוחרים פעם אחת: דו-צדדי">
+            <Switch checked={duplex} onCheckedChange={setDuplex} aria-label="הדפסה דו-צדדית" data-testid="duplex-switch" />
+            הדפסה דו-צדדית
+          </label>
           <div className="me-auto" />
           <Button onClick={() => run("print")} disabled={!ids.length || !!busy || !ctxs}>
             {busy === "print" ? <Loader2 className="animate-spin" /> : <Printer size={16} />} הדפסה

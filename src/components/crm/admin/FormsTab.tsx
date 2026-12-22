@@ -37,7 +37,7 @@ const SAMPLE: Family = {
 /** ניהול מערכת ← טפסים: change letter texts, hide forms that are not in use. */
 export const FormsTab = () => {
   const { selectedYear, profile } = useSession();
-  const { families } = useCrm();
+  const { families, appointments } = useCrm();
   const { settings, loaded, reload } = usePrintFormsSettings(true);
   const editable = FORMS.filter((f) => f.texts?.length);
   const [formId, setFormId] = useState(editable[0]?.id ?? "");
@@ -68,6 +68,7 @@ export const FormsTab = () => {
       defaults: DEFAULT_TEXTS,
       institutions: [],
       recruiters: [],
+      appointments,
     }).then((c) => alive && setCtx(c));
     return () => {
       alive = false;
