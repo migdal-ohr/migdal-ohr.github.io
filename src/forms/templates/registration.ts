@@ -133,8 +133,7 @@ export const berliner: FormDef = {
     {
       letterhead: "none",
       landscape: true,
-      html: `<p style="text-align:left;margin:0">בס"ד</p>
-<table class="g"><tr>
+      html: `<table class="g"><tr>
 <td style="width:30%;vertical-align:middle;border-left:0"><table class="plain"><tr><td style="width:70px">${`<img src="${asset("logo.png")}" alt="" style="height:62px">`}</td><td style="vertical-align:middle">מגדל אור<br>להפצת תורה<br>וחינוך בצפון</td></tr></table></td>
 <td style="text-align:center;vertical-align:middle;border-left:0;border-right:0"><b style="font-size:16px">בנשיאות:</b><br><b>הרב יצחק דוד גרוסמן שליט"א</b></td>
 <td style="width:30%;text-align:left;vertical-align:middle;border-right:0">ת.ד 173 מגדל העמק 23100<br>טל': 073-2227238, פקס: 073-2227223</td></tr></table>

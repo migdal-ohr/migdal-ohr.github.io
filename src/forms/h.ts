@@ -94,8 +94,12 @@ export const table = (head: string[], body: (string | undefined)[][] = [], empty
 };
 
 /** signature line(s) */
-export const signs = (items: string[]): string =>
-  `<table class="plain sigs"><tr>${items.map((s) => `<td>${esc(s)}: ${fill("", 140)}</td>`).join("")}</tr></table>`;
+/** signature row; an item can be [label, value] to print a known value (like today's date) */
+export const signs = (items: (string | [string, string])[]): string =>
+  `<table class="plain sigs"><tr>${items
+    .map((it) => (typeof it === "string" ? [it, ""] : it))
+    .map(([s, v]) => `<td>${esc(s)}: ${fill(v, 140)}</td>`)
+    .join("")}</tr></table>`;
 
 /** two columns side by side (plain table) */
 export const cols2 = (a: string, b: string): string => `<table class="plain c2"><tr><td>${a}</td><td>${b}</td></tr></table>`;

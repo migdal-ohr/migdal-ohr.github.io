@@ -82,6 +82,13 @@ const psyHead = (c: FormCtx, n: number) =>
   `<table class="plain" style="border-bottom:2px solid #13306e;margin-bottom:8px"><tr><td style="width:60px"><img src="${asset("logo.png")}" alt="" style="height:44px"></td><td style="vertical-align:middle"><b style="font-size:17px">טופס הערכה פסיכוסוציאלית</b></td><td style="text-align:left;vertical-align:middle" class="small">${esc(
     c.s.full,
   )} · ת.ז. ${esc(c.s.id || "________")} · עמוד ${n}</td></tr></table>`;
+/** the details block at the top of the form's first page, as on the paper form */
+const psyDetails = (c: FormCtx) =>
+  `<div style="font-size:15px;line-height:2.1;margin:2px 0 6px">${lf("שם התלמיד", c.s.full, 170)} ${lf("מס' זהות", c.s.id, 110)} ${lf("עיר מגורים", c.s.city, 110)}<br>${lf(
+    "כיתה",
+    c.s.gradeLetter,
+    70,
+  )}<br>${lf("שם העו\"ס", "", 170)} ${lf("תאריך", c.today, 110)}</div>`;
 const pp = (c: FormCtx, n: number, html: string) => ({ letterhead: "none" as const, html: psyHead(c, n) + html });
 const opts = (arr: string[]) => arr.map((label) => ({ label }));
 const threeCols = (blocks: [string, string[]][]) =>
@@ -96,7 +103,7 @@ export const psychosocial: FormDef = {
     pp(
       c,
       1,
-      `${sec("נזקקות לפנימייה")}${guide("סיבת נזקקות לפנימייה", "מי יזם, גורם מפנה, סיבות מוצהרות/סמויות, האם היה בסידור חוץ ביתי בעבר ומתי", 5)}
+      `${psyDetails(c)}${sec("נזקקות לפנימייה")}${guide("סיבת נזקקות לפנימייה", "מי יזם, גורם מפנה, סיבות מוצהרות/סמויות, האם היה בסידור חוץ ביתי בעבר ומתי", 5)}
 <p class="q"><b>מרחק רצוי ממקום החינוך:</b></p>${checks(opts(["קרוב לבית", "רחוק מהבית", "אין העדפה"]), 3)}
 ${sec("משפחת המועמד")}${guide(
         "רקע משפחתי",

@@ -60,6 +60,7 @@ export const FORM_CSS = `
 .fdoc .ov{position:absolute;z-index:1;font-size:14px;font-weight:600;color:#0b2a6b;white-space:nowrap;line-height:1;transform:translateY(-100%)}
 .fdoc .ov.mk{font-size:17px}
 .fdoc .photo{width:104px;height:132px;border:1px solid #555;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:22px;overflow:hidden}
+.fdoc .bsd{position:absolute;z-index:2;top:6px;right:22px;font-size:13px;font-weight:600;color:#111;line-height:1}
 .fdoc .photo img{width:100%;height:100%;object-fit:cover}
 `;
 
@@ -76,11 +77,14 @@ html,body{margin:0;padding:0;background:#fff}
 
 /* ------------------------------ pages ------------------------------ */
 
+/** "בס״ד" at the top right of every printed page (not on an empty back page) */
+const BSD = `<div class="bsd">בס"ד</div>`;
+
 export const pageHtml = (p: FormPage): string => {
   const lh = p.bg ? "none" : p.letterhead ?? "none";
   const bg = p.bg ? asset(`forms/bg/${p.bg}.jpg`) : lh !== "none" ? asset(LETTERHEAD_IMG[lh]) : null;
   const inner = p.bg ? p.html : `<div class="body">${p.html}</div>`;
-  return `<section class="page lh-${lh}${p.landscape ? " land" : ""}">${bg ? `<img class="bgimg" src="${bg}" alt="">` : ""}${inner}</section>`;
+  return `<section class="page lh-${lh}${p.landscape ? " land" : ""}">${bg ? `<img class="bgimg" src="${bg}" alt="">` : ""}${p.html ? BSD : ""}${inner}</section>`;
 };
 
 /** @font-face rules of the app (Heebo/Assistant), so a separate document uses the same fonts */
@@ -242,7 +246,7 @@ export const pagesToWord = async (pages: FormPage[]): Promise<Blob> => {
       bottom = `<p class="center"><img src="${PUBLIC_SITE}forms/lh-${p.letterhead}-bottom.jpg" width="595" style="width:446pt"></p>`;
     }
     const brk = i > 0 ? `<br clear="all" style="page-break-before:always">` : "";
-    sections.push(`${brk}<div class="${p.landscape ? "Section2" : "Section1"}" dir="rtl">${top}${html}${bottom}</div>`);
+    sections.push(`${brk}<div class="${p.landscape ? "Section2" : "Section1"}" dir="rtl"><p style="text-align:right;margin:0">בס"ד</p>${top}${html}${bottom}</div>`);
   }
   const doc = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40" dir="rtl" lang="he"><head><meta charset="utf-8"><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><title>מגדל אור</title><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>${WORD_CSS}</style></head><body dir="rtl" lang="HE">${sections.join("")}</body></html>`;
   return new Blob(["\ufeff", doc], { type: "application/msword" });

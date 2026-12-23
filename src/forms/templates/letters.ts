@@ -135,7 +135,6 @@ export const docsToBring: FormDef = {
       rows: 5,
       default: `דוא"ל רישום: a0732227020@gmail.com
 טלפון / וואטסאפ רישום: 073-2227020
-פקס רישום: 073-2227021
 לבירור תשלומים — מחלקת הגבייה: 073-2227225`,
     },
   ],
@@ -150,9 +149,9 @@ export const docsToBring: FormDef = {
       {
         letterhead: "gray",
         html: `<h1>מסמכים דרושים לצורך קליטת התלמיד/ה</h1><p class="center small"><b>הורים יקרים שימו לב, ללא השלמת המסמכים הנ"ל לא תהיה אפשרות לתחילת לימודים במסגרתנו!</b></p><p>שם התלמיד/ה: ${fill(c.s.full, 200)} &nbsp; ${lf("מוסד", c.inst.name, 110)}</p>
-<table class="plain" style="margin-top:6px;font-size:16px;line-height:1.4">${items.map((it) => `<tr><td style="width:28px"><span class="cb" style="font-size:18px">☐</span></td><td>${esc(it)}</td></tr>`).join("")}</table>
+<table class="plain" style="margin-top:6px;font-size:17px;line-height:1.4">${items.map((it) => `<tr><td style="width:28px"><span class="cb" style="font-size:18px">☐</span></td><td>${esc(it)}</td></tr>`).join("")}</table>
 ${got.length ? `<p class="small" style="margin-top:8px"><b>כבר התקבלו אצלנו:</b> ${got.map((g) => esc(g.label)).join(" · ")}</p>` : ""}
-<div style="margin-top:16px;border-top:2px solid #13306e;padding-top:10px;text-align:center"><p style="font-size:17px;font-weight:800;margin-bottom:6px;text-align:center">ניתן לשלוח את המסמכים ולקבל מידע נוסף:</p><div style="font-size:16px;font-weight:600;color:#0b2a6b;line-height:1.6">${paras(c.t("docsToBring", "contact"), "center")}</div></div>`,
+<div style="margin-top:16px;border-top:2px solid #13306e;padding-top:10px;text-align:center"><p style="font-size:18px;font-weight:800;margin-bottom:6px;text-align:center">ניתן לשלוח את המסמכים ולקבל מידע נוסף:</p><div style="font-size:17px;font-weight:600;color:#0b2a6b;line-height:1.6">${paras(c.t("docsToBring", "contact"), "center")}</div></div>`,
       },
     ];
   },
@@ -165,7 +164,7 @@ export const waiverMO: FormDef = {
   pages: (c) => [
     {
       letterhead: "blue",
-      html: `<div class="letter"><p style="text-align:left">בס"ד</p><h1>טופס ויתור סודיות</h1><p class="to">לכבוד<br>הנהלת מגדל אור<br>מגדל העמק</p><p>שלום וברכה,</p>
+      html: `<div class="letter"><h1>טופס ויתור סודיות</h1><p class="to">לכבוד<br>הנהלת מגדל אור<br>מגדל העמק</p><p>שלום וברכה,</p>
 <p>אני החתום/מה מטה מצהיר/ה בזה כי אני מוותר/ת על סודיות באשר לפרטים הנוגעים לטיפולכם בבני ${fill(c.s.full, 160)} שיחי', ת.ז. מס' ${fill(c.s.id, 110)},</p>
 <p>לצורך טיפול רפואי, אחות, ייעוצי, פסיכולוגי, דוחות סוציאליים וכל אבחון שהוא וכדומה.</p>
 <p>אני מבקש/ת למסור למוסדות "מגדל אור" מגדל העמק כל חומר ומידע אשר יידרש, וכן מאשר/ת כל טיפול שיידרש בהמשך.</p>
@@ -236,7 +235,7 @@ export const firstAid: FormDef = {
   pages: (c) => [
     {
       letterhead: "gray",
-      html: `<p style="display:flex;justify-content:space-between"><span>בס"ד</span><span>שנה"ל ${esc(c.year)}</span></p><p class="to">לכבוד<br>הורי התלמיד ${fill(c.s.full, 170)}</p>
+      html: `<p style="text-align:left">שנה"ל ${esc(c.year)}</p><p class="to">לכבוד<br>הורי התלמיד ${fill(c.s.full, 170)}</p>
 <h1>טופס הסכמת הורים לטיפול רפואי ראשוני<br><span style="font-size:15px">לתלמידים השוהים בפנימייה</span></h1>
 <ul style="line-height:1.7">${c
         .t("firstAid", "items")
@@ -246,7 +245,7 @@ export const firstAid: FormDef = {
         .map((s) => `<li>${esc(s)}</li>`)
         .join("")}</ul>
 <p><b>יש לציין שללא מילוי טופס זה, לא יהיה ניתן לתת לו טיפול תרופתי.</b></p>
-<p style="margin-top:14px">${lf("שם התלמיד", c.s.full, 160)} ${lf("ת.ז.", c.s.id, 110)}</p><p>${lf("משפחתון", "", 140)}</p>${signs(["שם ההורה", "חתימה", "תאריך"])}`,
+<p style="margin-top:14px">${lf("שם התלמיד", c.s.full, 160)} ${lf("ת.ז.", c.s.id, 110)}</p><p>${lf("משפחתון", "", 140)}</p>${signs(["שם ההורה", "חתימה", ["תאריך", c.today]])}`,
     },
   ],
 };
@@ -258,7 +257,7 @@ export const medication: FormDef = {
   pages: (c) => [
     {
       letterhead: "gray",
-      html: `<p style="display:flex;justify-content:space-between"><span>בס"ד</span><span>שנה"ל ${esc(c.year)}</span></p>
+      html: `<p style="text-align:left">שנה"ל ${esc(c.year)}</p>
 <h1 style="font-size:18px">טופס בקשת הורים למתן טיפול תרופתי קבוע במסגרת מוסד החינוך</h1>
 <p>שלום רב,</p><p class="subj">הנדון: <u>בקשה למתן טיפול תרופתי לבני במסגרת המוסד החינוכי</u></p>
 <div class="letter" style="line-height:2.2">
@@ -287,7 +286,7 @@ export const takanon: FormDef = {
     return [
       {
         letterhead: "gray",
-        html: `<p style="text-align:left">בס"ד</p><h1>תקנון מתיבתא מגדל אור</h1>
+        html: `<h1>תקנון מתיבתא מגדל אור</h1>
 ${sec("נוהל איחורים וחיסורים", ul(["עם השמע הצלצול יש להיכנס לכיתה ללא שהיות. איחור או חיסור מאושרים בכתב בלבד, ומצוינים ביומן אך לא נמנים."]))}
 ${sec("נוהל מבחנים", ul(["לכל מחצית ייקבע לוח מבחנים. על כל התלמידים לגשת למבחן על מנת לקבל ציון במקצוע.", "<b>שים לב:</b> מקצוע ללא ציון יגרור זימון הורים ודיון על המשך לימודיך במתיבתא."]))}
 ${sec(
@@ -352,7 +351,7 @@ export const medicationCommit: FormDef = {
   pages: (c) => [
     {
       letterhead: "gray",
-      html: `<p style="text-align:left">בס"ד</p><h1 style="font-size:19px;margin-top:20px">טופס התחייבות לנטילת טיפול תרופתי קבוע במסגרת החינוך</h1>
+      html: `<h1 style="font-size:19px;margin-top:20px">טופס התחייבות לנטילת טיפול תרופתי קבוע במסגרת החינוך</h1>
 <div class="letter" style="margin-top:24px;line-height:2.1">
 <p>אנו ההורים החתומים מטה מודעים לכך שהטיפול התרופתי אשר ניתן ע"י <b>נוירולוג / רופא משפחה</b> הינו מחייב ותנאי לכך שבננו ימשיך לשהות במוסדות.</p>
 <p>אי לכך הריני מתחייב כי בני ${fill(c.s.full, 170)} ת.ז ${fill(c.s.id, 110)} ייטול את התרופה שניתנה לו באופן סדיר וללא התנגדות.</p>
@@ -377,7 +376,7 @@ export const criteria: FormDef = {
     return [
       {
         letterhead: "none",
-        html: `<p style="text-align:left">בס"ד</p><h1 style="margin-bottom:2px">קריטריונים לתלמיד טיפולי</h1><h2><u>במינהל לחינוך התיישבותי, פנימייתי ועליית הנוער</u></h2>
+        html: `<h1 style="margin-bottom:2px">קריטריונים לתלמיד טיפולי</h1><h2><u>במינהל לחינוך התיישבותי, פנימייתי ועליית הנוער</u></h2>
 <p style="margin-top:8px">${lf("שם התלמיד", c.s.full, 170)} ${lf("ת.ז.", c.s.id, 110)} ${lf("תאריך", c.today, 100)}</p>
 <p style="margin-top:10px"><b>תלמיד בעל ליקוי בתפקוד משפחתי, לימודי, רגשי, התנהגותי וחברתי, ואשר ליקוייו אובחנו ו/או אושרו ע"י עו"ס אבחון והשמה במינהל לחינוך התיישבותי, פנימייתי ועליית הנוער.</b></p>
 <p>תלמיד טיפולי — הקריטריונים נמדדים ב־5 פרמטרים:</p>
