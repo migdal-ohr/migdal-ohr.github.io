@@ -115,3 +115,16 @@ export const at = (x: number, y: number, v: unknown, opts: { size?: number; w?: 
 };
 /** a ✓ over an official form box */
 export const atMark = (x: number, y: number, on: boolean | undefined | null): string => (on ? `<div class="ov mk" style="left:${x}%;top:${y}%">✓</div>` : "");
+
+/** one line of editable text with light marks: **bold** and __underline__ */
+export const rich = (line: string): string =>
+  esc(line)
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(/__(.+?)__/g, "<u>$1</u>");
+
+/** editable text split into its non-empty lines */
+export const textLines = (text: string): string[] =>
+  text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);

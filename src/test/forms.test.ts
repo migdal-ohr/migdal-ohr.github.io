@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { forDuplex, sheetCount } from "@/forms/engine";
 import { meetingOf } from "@/forms/context";
-import type { FormPage } from "@/forms/types";
+import type { FormPage, FormCtx } from "@/forms/types";
+import { FORM_BY_ID, DEFAULT_TEXTS } from "@/forms/registry";
+import { rich } from "@/forms/h";
 import type { Family } from "@/types/crm";
 
 const pg = (n: string, landscape = false): FormPage => ({ html: n, landscape });
@@ -35,5 +37,30 @@ describe("registration meeting date on forms", () => {
     expect(s).toContain("24");
     expect(s).toContain("12");
     expect(s).toContain("2026");
+  });
+});
+
+describe("start-of-year letters", () => {
+  const ctxFor = (year: string) =>
+    ({
+      year,
+      t: (form: string, key: string) => (DEFAULT_TEXTS[form]?.[key] ?? "").replace(/\{שנה\}/g, year),
+    }) as unknown as FormCtx;
+  it("are in the forms list, one page each, with the year filled in", () => {
+    for (const id of ["dormLetter", "yearUpdates"]) {
+      const pages = FORM_BY_ID[id].pages(ctxFor('תשפ"ז'));
+      expect(pages).toHaveLength(1);
+      expect(pages[0].html).toContain("תשפ&quot;ז");
+    }
+  });
+  it("uses the colour letterhead and keeps bold and underlined words", () => {
+    const [p] = FORM_BY_ID.yearUpdates.pages(ctxFor('תשפ"ז'));
+    expect(p.letterhead).toBe("green");
+    expect(p.html).toContain("<b>תחילת השנה</b>");
+    expect(p.html).toContain("<u>ישראל דנן</u>");
+    expect(p.html).not.toContain("**");
+  });
+  it("marks text safely", () => {
+    expect(rich("**a** <x> __b__")).toBe("<b>a</b> &lt;x&gt; <u>b</u>");
   });
 });

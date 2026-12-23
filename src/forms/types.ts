@@ -1,7 +1,7 @@
 import type { Family } from "@/types/crm";
 
-/** Page background: the institutions' letterheads, an official form scan, or a plain page. */
-export type Letterhead = "gray" | "blue" | "none";
+/** Page background: the institutions' letterheads (green = the colour one of the start-of-year updates), an official form scan, or a plain page. */
+export type Letterhead = "gray" | "blue" | "green" | "none";
 
 export interface FormPage {
   html: string;

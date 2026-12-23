@@ -3,8 +3,9 @@ import { REGISTRATION_FORMS } from "./templates/registration";
 import { LETTER_FORMS } from "./templates/letters";
 import { INTERVIEW_FORMS } from "./templates/interviews";
 import { OFFICIAL_FORMS } from "./templates/official";
+import { START_OF_YEAR_FORMS } from "./templates/startOfYear";
 
-export const FORMS: FormDef[] = [...REGISTRATION_FORMS, ...LETTER_FORMS, ...INTERVIEW_FORMS, ...OFFICIAL_FORMS];
+export const FORMS: FormDef[] = [...REGISTRATION_FORMS, ...LETTER_FORMS, ...START_OF_YEAR_FORMS, ...INTERVIEW_FORMS, ...OFFICIAL_FORMS];
 export const FORM_BY_ID: Record<string, FormDef> = Object.fromEntries(FORMS.map((f) => [f.id, f]));
 export const GROUP_ORDER: FormGroup[] = ["registration", "letters", "consent", "health", "social", "official"];
 

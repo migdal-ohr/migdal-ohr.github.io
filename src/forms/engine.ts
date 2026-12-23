@@ -2,7 +2,7 @@
 import type { FormPage } from "./types";
 
 export const asset = (p: string) => new URL(`${import.meta.env.BASE_URL}${p}`.replace(/\/{2,}/g, "/"), window.location.href).href;
-export const LETTERHEAD_IMG = { gray: "forms/letterhead-gray.jpg", blue: "forms/letterhead-blue.jpg" } as const;
+export const LETTERHEAD_IMG = { gray: "forms/letterhead-gray.jpg", blue: "forms/letterhead-blue.jpg", green: "forms/letterhead-green.jpg" } as const;
 
 /* ------------------------------ styles ------------------------------ */
 
@@ -15,6 +15,7 @@ export const FORM_CSS = `
 .fdoc .body{position:absolute;z-index:1}
 .fdoc .lh-gray .body{top:128px;bottom:228px;left:62px;right:62px}
 .fdoc .lh-blue .body{top:176px;bottom:206px;left:70px;right:70px}
+.fdoc .lh-green .body{top:150px;bottom:176px;left:40px;right:46px}
 .fdoc .lh-none .body{top:38px;bottom:34px;left:48px;right:48px}
 .fdoc .land.lh-none .body{top:30px;bottom:26px;left:36px;right:36px}
 .fdoc p{margin:0 0 6px}
@@ -241,7 +242,7 @@ export const pagesToWord = async (pages: FormPage[]): Promise<Blob> => {
       .replace(/<table class="g/g, '<table border="1" cellspacing="0" cellpadding="3" class="g');
     let top = "",
       bottom = "";
-    if (p.letterhead === "gray" || p.letterhead === "blue") {
+    if (p.letterhead === "gray" || p.letterhead === "blue" || p.letterhead === "green") {
       top = `<p class="center"><img src="${PUBLIC_SITE}forms/lh-${p.letterhead}-top.jpg" width="595" style="width:446pt"></p>`;
       bottom = `<p class="center"><img src="${PUBLIC_SITE}forms/lh-${p.letterhead}-bottom.jpg" width="595" style="width:446pt"></p>`;
     }
