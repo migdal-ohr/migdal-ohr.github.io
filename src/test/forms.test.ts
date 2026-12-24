@@ -46,12 +46,14 @@ describe("start-of-year letters", () => {
       year,
       t: (form: string, key: string) => (DEFAULT_TEXTS[form]?.[key] ?? "").replace(/\{שנה\}/g, year),
     }) as unknown as FormCtx;
-  it("are in the forms list, one page each, with the year filled in", () => {
-    for (const id of ["dormLetter", "yearUpdates"]) {
-      const pages = FORM_BY_ID[id].pages(ctxFor('תשפ"ז'));
-      expect(pages).toHaveLength(1);
-      expect(pages[0].html).toContain("תשפ&quot;ז");
-    }
+  it("are in the forms list, one page each; the dorm letter takes the chosen year", () => {
+    for (const id of ["dormLetter", "yearUpdates"]) expect(FORM_BY_ID[id].pages(ctxFor('תשפ"ח'))).toHaveLength(1);
+    expect(FORM_BY_ID.dormLetter.pages(ctxFor('תשפ"ח'))[0].html).toContain("תשפ&quot;ח");
+  });
+  it("keeps the updates letter's own year, so it matches its dates until the office edits them", () => {
+    const html = FORM_BY_ID.yearUpdates.pages(ctxFor('תשפ"ח'))[0].html;
+    expect(html).toContain("תשפ&quot;ז");
+    expect(html).not.toContain("תשפ&quot;ח");
   });
   it("uses the colour letterhead and keeps bold and underlined words", () => {
     const [p] = FORM_BY_ID.yearUpdates.pages(ctxFor('תשפ"ז'));
